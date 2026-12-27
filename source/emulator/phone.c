@@ -1,14 +1,14 @@
-/* Two byte streams to a program on this PC (TCP to usbphone.py on 127.0.0.1): 0 = what is plugged into the USB port (ehci.h), 1 = the
- * picture decoder (host_call in ehci.h, used by phone\playstub.c). */
+/* Byte streams to programs on this PC (TCP on 127.0.0.1): 0 = what is plugged into the USB port (ehci.h; usbphone.py), 1 = the picture
+ * decoder (host_call in ehci.h, used by phone\playstub.c), 2 = the Bluetooth chip (bt.h; btphone.py). */
 #include <winsock2.h>
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
 #include "phone.h"
 #define RING (1 << 23)
-static struct { SOCKET s; volatile int up; unsigned char *in, *out; volatile unsigned iw, ir, ow, or; int port; } c[2];
+static struct { SOCKET s; volatile int up; unsigned char *in, *out; volatile unsigned iw, ir, ow, or; int port; } c[3];
 static DWORD WINAPI rx(void *p) {
-    int k = (int)(size_t)p; static char tmp[2][65536];
+    int k = (int)(size_t)p; static char tmp[3][65536];
     for (;;) {
         struct sockaddr_in a = {0}; int one = 1, n; SOCKET s = socket(AF_INET, SOCK_STREAM, 0); a.sin_family = AF_INET; a.sin_port = htons((u_short)c[k].port); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         if (connect(s, (struct sockaddr *)&a, sizeof a)) { closesocket(s); Sleep(300); continue; }
@@ -24,10 +24,11 @@ static DWORD WINAPI tx(void *p) {
     int k = (int)(size_t)p;
     for (;;) { unsigned n = c[k].ow - c[k].or, e = RING - c[k].or % RING; if (!n) { Sleep(1); continue; } if (n > e) n = e; if (n > 65536) n = 65536; if (c[k].up) send(c[k].s, (char *)c[k].out + c[k].or % RING, n, 0); c[k].or += n; }
 }
-void phone_start(int port) {
+void phone_open(int k, int port) {
     WSADATA w; WSAStartup(0x202, &w);
-    for (int k = 0; k < 2; k++) { c[k].port = port + k; c[k].in = malloc(RING); c[k].out = malloc(RING); CreateThread(0, 0, rx, (void *)(size_t)k, 0, 0); CreateThread(0, 0, tx, (void *)(size_t)k, 0, 0); }
+    c[k].port = port; c[k].in = malloc(RING); c[k].out = malloc(RING); CreateThread(0, 0, rx, (void *)(size_t)k, 0, 0); CreateThread(0, 0, tx, (void *)(size_t)k, 0, 0);
 }
+void phone_start(int port) { phone_open(0, port); phone_open(1, port + 1); }
 int phone_up(int k) { return c[k].up; }
 int phone_avail(int k) { return c[k].in ? (int)(c[k].iw - c[k].ir) : 0; }
 void phone_send(int k, const unsigned char *p, int n) { if (!c[k].out) return; for (int i = 0; i < n; i++) { while (c[k].ow + i - c[k].or >= RING) Sleep(1); c[k].out[(c[k].ow + i) % RING] = p[i]; } MemoryBarrier(); c[k].ow += n; }

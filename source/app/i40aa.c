@@ -232,8 +232,9 @@ static void start_engine(void) {
 static BOOL on_glass(HWND w) { RECT r = {0, 0, 0, 0}; return IsWindowVisible(w) && GetWindowRect(w, &r) && r.left < 800 && r.top < 480 && r.right > 0 && r.bottom - r.top >= 120 && r.bottom > 0; }
 /* The page lies over the stock screens without ever becoming the active window: the stock software does not notice it, and no
  * other program has to answer when it goes away. */
+static void mu_hide(const char *why);                                      /* the Bluetooth music screen, see music.h */
 static void show_page(BOOL maps) {
-    HWND fg = GetForegroundWindow(); if (!shown && fg && on_glass(fg)) base = fg;
+    HWND fg = GetForegroundWindow(); mu_hide("map"); if (!shown && fg && on_glass(fg)) base = fg;
     if (!shown) over_map = is_navi(base) || caution();
     menu = FALSE; hint_until = leaving = 0; say("page open"); flush(); start_engine(); if (ctl->state == CAR_ENDED) ctl->cmd_start++;
     if (maps) ctl->go_maps++;
@@ -254,7 +255,7 @@ static void check_reverse(void) {
 #ifdef TESTCAM                                                             /* emulator only: what the main program needs for its camera page */
     { static const DWORD at[] = {0xB81D8, 0xB8200, 0xB8238, 0xE4CB4, 0xE4C4C, 0xE4BF0, 0xC0B48, 0xC0B4C}; int i; DWORD x; say("camera: BART CLANCY MILHOUSE connected accoff shown program dialog:"); for (i = 0; i < COUNT(at); i++) { x = 0xFFFF; peek(at[i], &x, 4); s8(" "); num(x); } flush(); }
 #endif
-    if (r) { if (shown) { resume = TRUE; resume_base = base; } hide_page("reverse gear"); }
+    if (r) { mu_hide("reverse gear"); if (shown) { resume = TRUE; resume_base = base; } hide_page("reverse gear"); }
     else resume_since = GetTickCount();
 }
 /* Start the engine with the radio, but only if a phone was connected on this radio before, and never twice after a start that did
@@ -306,6 +307,7 @@ static void navi_care(void) {
         if (now - t > 2000) { t = now; n = FindWindowW(L"LGENavi", NULL); if (n && n != stand_in && times < 4) { DestroyWindow(stand_in); stand_in = NULL; t = now - 1000; nav = NAV_ON; } }      /* started again by the main program */
     }
 }
+#include "music.h"
 static void tick(void) {
     static HWND still; static DWORD still_since; HWND fg = GetForegroundWindow(); int k;
 #ifdef TESTCAM                                                             /* emulator only: tell the stock program that a rear camera is connected */
@@ -369,10 +371,11 @@ static void tick(void) {
     if (ctl->state != seen_state || ctl->detail != seen_detail) { seen_state = ctl->state; seen_detail = ctl->detail; say("engine state "); num(seen_state); s8(" detail "); num(seen_detail); flush();
         if (seen_state != CAR_LIVE && menu) { menu = FALSE; hint_until = 0; picture(); }   /* the next connection shows its picture at once */
         if (shown) InvalidateRect(page, NULL, FALSE); }
+    mu_tick();
 }
 /* Never visible: it only carries the clock of this program, and setup finds the program by it. */
 static LRESULT tab_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
-    if (m == 0x113) { tick(); return 0; }
+    if (m == 0x113) { if (wp == 2) mu_watch(); else tick(); return 0; }
     return DefWindowProcW(w, m, wp, lp);
 }
 static void act(int a) {
@@ -409,10 +412,10 @@ int Entry(HINSTANCE inst, HINSTANCE prev, const WCHAR *cmd, int show) {
     { NAVCTL *p = h ? MapViewOfFile(h, 2, 0, 0, 0) : NULL; if (p) ctl = p; }
     if (ctl->magic != NAVCTL_MAGIC) { ctl->want_visible = 0; ctl->video_30 = 1; ctl->magic = NAVCTL_MAGIC; }
     seen_menu = ctl->menu_player + ctl->menu_service; seen_hint = ctl->hint;
-    c.inst = inst; c.proc = tab_proc; c.name = L"I40AA_TAB"; RegisterClassW(&c); c.proc = page_proc; c.name = L"I40AA_PAGE"; RegisterClassW(&c); c.proc = navi_proc; c.name = L"LGENavi"; RegisterClassW(&c);
+    c.inst = inst; c.proc = tab_proc; c.name = L"I40AA_TAB"; RegisterClassW(&c); c.proc = page_proc; c.name = L"I40AA_PAGE"; RegisterClassW(&c); c.proc = navi_proc; c.name = L"LGENavi"; RegisterClassW(&c); c.proc = mu_proc; c.name = L"I40AA_MUSIC"; RegisterClassW(&c);
     page = CreateWindowExW(0x08000088, L"I40AA_PAGE", L"I40AA", 0x80000000, 0, 0, 800, 480, NULL, NULL, inst, NULL);
     tab = CreateWindowExW(0x08000088, L"I40AA_TAB", L"I40AATAB", 0x80000000, 352, 0, 96, 26, NULL, NULL, inst, NULL);
-    mem_open(); keys_open();
+    mem_open(); keys_open(); mu_start(inst);
     SetTimer(tab, 1, 50, NULL);
     while (GetMessageW(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
     return 0;

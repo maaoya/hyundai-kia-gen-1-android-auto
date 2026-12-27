@@ -119,10 +119,10 @@ static int windowed_(void);
 static int stuck; static u64 stuck_next = 1u << 26;
 static void gpic_level(int pin, int on) { u32 b = 1u << (pin & 31), o = gpic_pend[pin >> 5]; if (on) gpic_pend[pin >> 5] |= b; else gpic_pend[pin >> 5] &= ~b; if (o != gpic_pend[pin >> 5]) irq_update(); }
 static void gpu_level(void) { gpic_level(77, (gpu_raw[0] & mm_store[mm_find(0x1050202c) - mm]) != 0); gpic_level(78, (gpu_raw[1] & mm_store[mm_find(0x10501028) - mm]) != 0); }   /* 77 vertex unit, 78 pixel unit */
-static void eh_step(void);
+static void eh_step(void); static void bt_step(void);
 static void tick(void)
 {
-    eh_step();
+    eh_step(); bt_step();
     if (icount * 60 / IPS != lcd_frames) {                             /* 60 Hz refresh: bit 2 = screen off, the others = frame events */
         lcd_frames = icount * 60 / IPS;
         lcd_int |= (mm_store[mm_find(0x15000004) - mm] & 0x80000000u) ? 0x3ffbu : 4u;
@@ -195,6 +195,7 @@ static u32 dma_done[16]; static u64 dma_descs;
 static u32 ddma_int(void) { u32 v = 0; for (int c = 0; c < 16; c++) if (reg(0x14002010 + c * 0x100) & 1) v |= 1u << c; return v; }
 static void ddma_level(void) { gpic_level(75, ddma_int() != 0); }
 static u64 dma_hold[16]; static int dma_held;                          /* the next piece of a long transfer finishes only after a realistic delay */
+static void bt_out(const u8 *p, u32 n); static u32 bt_in(u8 *p, u32 n); static int bt_on;
 static void ddma_run(int c)
 {
     u32 b = 0x14002000 + c * 0x100; if (!(reg(b) & 1)) return; if (dma_hold[c]) { if (icount < dma_hold[c] || (reg(b + 0x10) & 1)) return; dma_hold[c] = 0; dma_held--; }
@@ -209,6 +210,8 @@ static void ddma_run(int c)
         } else if (did == 8) {
             u8 *sp = hostptr(d[2]); if (sd_dir != 2) return; if (m > sd_len - sd_pos) m = sd_len - sd_pos; if (sp) memcpy(sd_buf + sd_pos, sp + dma_done[c], m);
             sd_pos += m; dma_done[c] += m; int end = sd_pos >= sd_len; if (end) sd_data_done(); else if (dma_done[c] < n) return;
+        } else if (bt_on && did == 0) { u8 *sp = hostptr(d[2]); if (sp) bt_out(sp, n);     /* Bluetooth chip, bt.h */
+        } else if (bt_on && sid == 1) { u8 *dp = hostptr(d[4]); if (dp) dma_done[c] += bt_in(dp + dma_done[c], m); if (dma_done[c] < n) return;
         } else return;
         dma_done[c] = 0; dma_descs++; if (d[0] & 4) d[0] &= 0x7fffffffu; d[6] = 0;
         setreg(b + 4, (d[7] & 0x07ffffff) << 5); if (d[0] & 0x100) { setreg(b + 0x10, 1); ddma_level(); if (sd_dir && (sid == 9 || did == 8)) { dma_hold[c] = icount + IPS / 40 * (u64)n / 1000000 + 2000; dma_held++; return; } }
@@ -270,6 +273,7 @@ static void codec_cmd(u32 v)
     ac97_evnt |= 0x01000000;
 }
 #include "ehci.h"
+#include "bt.h"
 static u32 mmio_read_(u32 a, int size)
 {
     Mm *m = mm_find(a); u32 v = mm_store[m - mm]; (void)size;
@@ -308,6 +312,7 @@ static u32 mmio_read_(u32 a, int size)
         if (a == 0x1050206c) v = 0x0a070004; else if (a == 0x10501000) v = 0xc8070004; else if (a == 0x10502068 || a == 0x10501008) v = 0;
         else if (blk == 0x10503000 && off == 4) v = gpu_mmu | 0x18; else if (a == 0x10502024 || a == 0x10501020) v = gpu_raw[a == 0x10501020]; else if (a == 0x10502030) v = gpu_raw[0] & reg(0x1050202c); else if (a == 0x1050102c) v = gpu_raw[1] & reg(0x10501028);
     } else if (a == 0x14003004) v = ddma_int();
+    else if (a >= 0x14002000 && a < 0x14003000 && (a & 0xff) == 0x18) { int c = (a >> 8) & 15; u32 *d = (u32 *)hostptr(reg(0x14002004 + c * 0x100) & ~31u); v = d ? (d[1] & 0x3fffff) - dma_done[c] : 0; }   /* bytes still missing */
     else if (a >= 0x14002000 && a < 0x14003000 && (a & 0xff) == 0x14) { int c = (a >> 8) & 15; u32 *d = (u32 *)hostptr(reg(0x14002004 + c * 0x100) & ~31u); v = !(reg(0x14002000 + c * 0x100) & 1) ? 1 : d && (d[0] >> 31) ? 2 : 0; }
     else if (blk == 0x15000000) {                                    /* LCD controller */
         if (off == 0x48) v = lcd_int;
@@ -657,6 +662,7 @@ int main(int argc, char **argv)
     if (getenv("I40_TAPS")) { char *q = getenv("I40_TAPS"); int k; while (tap_n < 64 && sscanf(q, " %lf:%d,%d%n", &tap_t[tap_n], &tap_x[tap_n], &tap_y[tap_n], &k) == 3) { q += k; tap_n++; } }
     if (getenv("I40_SHOTS")) { char *q = getenv("I40_SHOTS"); int k; while (shot_n < 64 && sscanf(q, " %lf%n", &shot_t[shot_n], &k) == 1) { q += k; shot_n++; } if (getenv("I40_SHOTBASE")) shot_base = getenv("I40_SHOTBASE"); }
     eh_drop(); if (getenv("I40_PHONE")) phone_start(atoi(getenv("I40_PHONE")));                /* port of usbphone.py */
+    if (getenv("I40_BT")) { bt_on = 1; phone_open(2, atoi(getenv("I40_BT"))); } if (getenv("I40_BTLOG")) bt_log = 1;       /* port of btphone.py */
     if (getenv("I40_USBFAULT")) sscanf(getenv("I40_USBFAULT"), "%d,%d", &eh_f1, &eh_f2); if (getenv("I40_USBLOG")) eh_log = 1; if (getenv("I40_USBPORT")) eh_first = atoi(getenv("I40_USBPORT")) == 1;
     if (getenv("I40_TSWAP")) tswap = atoi(getenv("I40_TSWAP"));
     if (getenv("I40_STATUS")) { char *q = getenv("I40_STATUS"); int k; while (st_n < 32 && sscanf(q, " %lf:%i%n", &st_t[st_n], &st_v[st_n], &k) == 2) { q += k; st_n++; } }
