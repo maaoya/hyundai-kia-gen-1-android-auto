@@ -140,7 +140,7 @@ static void live_pump(void){
 static void live_touch_report(void){
  field(L"Pictures from the phone: ",live_au_in);field(L"Ring full events: ",live_put_fail);
  field(L"Touches sent: ",live_touch_sent);field(L"Touches not sent: ",live_touch_fail);field(L"Taps: ",tl_taps);
- field(L"Jitter moves held back: ",tl_jitter);field(L"Longest delay player->send (ms): ",tl_lag_max);field(L"Open Maps commands: ",keys_sent);
+ field(L"Jitter moves held back: ",tl_jitter);field(L"Longest delay player->send (ms): ",tl_lag_max);field(L"Buttons sent (map, voice): ",keys_sent);
 }
 static BOOL live_player_gone(void){return live_started&&WaitForSingleObject(live_pi.hProcess,0)==WAIT_OBJECT_0;}
 static void live_reset(void){

@@ -5,7 +5,7 @@
  * while Lisa's audio source is Bluetooth), 1 = where the navigation speaks (mono), laid over ANY source by the MICOM
  * after the navigation asked Lisa for the voice channel: LISA 0x8321 cmd 0x21 (request) / 0x22 (release).
  * Spoken guidance (channel 5, 16 kHz mono) -> device 1 with the voice channel, as the factory navigation does.
- * Only with MUSIC.TXT: phone music (4, 48 kHz stereo) -> device 0, system sounds (6) -> device 1.
+ * Music (4, 48 kHz stereo) -> device 0, system sounds (6) -> device 1.
  *
  * No threads: data is queued as it arrives, a short silence first (after each gap) is the cushion against a busy loop. */
 #define AU_SLOTS 32
@@ -18,32 +18,49 @@ typedef struct {
 static AU au[3];static BYTE au_buf[3][AU_SLOTS][AU_SLOT_BYTES];
 static DWORD au_mode,au_voice_on,au_voice_req,au_trim;
 
-/* ---- music only: the radio's audio source and Android Auto's audio focus ----
- * Lisa publishes the current source as byte 0 of "StatusBarSharedMemory": 0 FM, 1 AM, 2 CD, 3 USB, 4 iPod, 5 Bluetooth,
- * 6 AUX. Read only. Music is audible only on 5: leaving it takes the focus away (the phone pauses), coming back returns it. */
-static const volatile BYTE*src_mem;static DWORD src_now=99,src_cand=99,src_tick,src_count,src_armed,foc_music,foc_taken,foc_t0;
+/* ---- the radio's audio source and Android Auto's audio focus ----
+ * Lisa publishes the current source as byte 0 of "StatusBarSharedMemory": 0 FM, 1 AM, 2 CD, 3 USB, 4 iPod, 5 Bluetooth, 6 AUX. Read only.
+ * The phone's music is heard on 5 only. When it starts while the radio plays FM, AM or AUX, the launcher is asked to switch to 5; a CD, a USB
+ * stick or an iPod would go on underneath, so there the phone is told to pause and the launcher shows a note. When the source leaves 5 (RADIO
+ * pressed) the phone loses the focus and pauses; coming back returns it.
+ * Decided by the sound itself, not by the request for focus: phones ask for that without playing anything. */
+#define SRC_EARLY_MS 10000UL                                /* music this soon after connecting, before any touch: the phone has started it, not the user */
+static const volatile BYTE*src_mem;static DWORD src_now=99,src_cand=99,src_tick,src_count,car_assist_n,foc_music,foc_taken,foc_lost_t,foc_again,mus_t,mus_run,ask_t,ask_n,ask_refused,foc_logged;
 static void src_open(void){
  HANDLE h;if(src_mem)return;
  h=CreateFileMappingW(INVALID_HANDLE_VALUE,NULL,PAGE_READWRITE,0,0,L"StatusBarSharedMemory");   /* size 0: only if Lisa made it */
  if(h){src_mem=(const volatile BYTE*)MapViewOfFile(h,FILE_MAP_READ,0,0,0);if(!src_mem)CloseHandle(h);}
 }
 static void foc_send(DWORD state){BYTE b[8];DWORD p=pf(b,0,1,state);p=pf(b,p,2,1);sess_send(0,0,0x0013,b,p);}   /* unsolicited */
-static void au_focus(DWORD type){                       /* request from the phone, already granted (4 = release) */
- if(type==1){foc_music=1;foc_taken=0;foc_t0=GetTickCount();}
- else if(type==4){foc_music=0;foc_taken=0;}
+static void foc_note(const WCHAR*what,DWORD v){
+ if(foc_logged++>=80)return;
+ add(what);dec(v);add(L", radio source ");dec(src_now);field(L", ms ",GetTickCount()-aa_t0);
+}
+static void foc_lose(const WCHAR*why){foc_send(3);foc_taken=1;foc_lost_t=GetTickCount();ask_t=0;foc_note(why,ask_n);}
+/* A request from the phone: 1 = music, 2 = something short, 3 = guidance, 4 = done. Returns the answer: 1 granted, 3 lost; while the radio
+ * has the sound, 2 and 7 = only for this moment, only guidance - so that the paused music does not take it for its own. */
+static DWORD au_focus(DWORD type){
+ foc_note(L"Audio focus asked for: ",type);
+ if(type==4){foc_music=foc_taken=0;return 3;}
+ if(type==1){foc_music=1;foc_taken=foc_again=ask_t=0;return 1;}
+ return !foc_taken?1:type==2?2:type==3?7:1;
 }
 static void src_poll(void){
- DWORD s,now=GetTickCount();
+ DWORD s,was,now=GetTickCount(),flows;
  if(!src_mem||(DWORD)(now-src_tick)<100)return;
  src_tick=now;s=src_mem[0];
  if(s!=src_cand){src_cand=s;src_count=0;return;}
  if(src_count<3){src_count++;return;}
- if(s!=src_now){src_now=s;if(s==5)src_armed=1;}
- if(au_mode||!src_armed)return;
- if(s<=6&&s!=5&&foc_music&&!foc_taken&&(DWORD)(now-foc_t0)>600){
-  foc_send(3);foc_taken=1;
-  if((DWORD)(now-foc_t0)<2500&&(DWORD)(now-aa_t0)>10000&&ctl->want_visible)ctl->hint++;    /* the user just pressed play */
- }else if(s==5&&foc_taken){foc_send(1);foc_taken=0;foc_t0=now;}
+ was=src_now;src_now=s;flows=mus_run>=3&&(DWORD)(now-mus_t)<400;
+ if(au_mode||s>6)return;
+ if(s==5){ask_t=0;if(foc_taken){foc_send(1);foc_taken=0;foc_note(L"Audio focus given back ",foc_music);}return;}
+ if(was==5){if(foc_music||flows)foc_lose(L"The radio plays again, the phone pauses ");return;}
+ if(!flows||(!foc_music&&mus_run<60))return;                          /* not for a beep: without the request for music, only after a while */
+ if(foc_taken){if((DWORD)(now-foc_lost_t)>2000&&foc_again<5){foc_again++;foc_lose(L"The phone still plays ");}return;}
+ if(ask_t){if((DWORD)(now-ask_t)>2500){ask_refused++;foc_lose(L"The radio did not switch ");if(ctl->want_visible)ctl->hint++;}return;}
+ if((DWORD)(now-sd_t0)<SRC_EARLY_MS&&!live_touch_sent&&!car_assist_n&&!ctl->phone_first){foc_lose(L"Music right after connecting, the radio stays ");return;}
+ if(s>=2&&s<=4){ask_refused++;foc_lose(L"The radio plays a disc or a USB stick ");if(ctl->want_visible)ctl->hint++;return;}
+ ask_t=now|1;ask_n++;ctl->play++;foc_note(L"Music from the phone, switch asked for ",ask_n);
 }
 
 static DWORD au_inflight(AU*a){
@@ -98,6 +115,7 @@ static void au_play(DWORD k,const BYTE*p,DWORD n){
  AU*a=&au[k];DWORD now=GetTickCount(),q,frames,i,o,fi,den=1,step,avail,was;short*out;const short*in=(const short*)p;
  if(!n)return;
  a->msgs++;a->bytes+=n;
+ if(!k){mus_run=(DWORD)(now-mus_t)<500?mus_run+1:1;mus_t=now;}
  if(!a->h){if(a->bad_tick&&(DWORD)(now-a->bad_tick)<3000)return;if(!au_open(a))return;}
  q=au_inflight(a);if(q>a->queue_max)a->queue_max=q;
  /* after a stall the phone sends the music backlog at once: drop down to 11 blocks, or the sound stays behind the picture */
@@ -134,7 +152,7 @@ static void au_setup(void){
 static void au_begin(void){
  memset(au,0,sizeof(au));
  au_voice_on=au_voice_req=0;au_mode=ctl->audio_mode?1:0;au_trim=0;au_setup();
- src_open();src_now=src_cand=99;src_count=0;foc_music=foc_taken=0;mic_opens=0;
+ src_open();src_now=src_cand=99;src_count=0;foc_music=foc_taken=foc_again=mus_t=mus_run=ask_t=ask_n=ask_refused=foc_logged=car_assist_n=0;mic_opens=0;
 }
 /* ---- the car's microphone for the Assistant (channel 7), from the original project ----
  * As the radio's own voice program records (Snowball.exe): wave input device 1, 16 kHz, 16 bit, mono - the format announced to the
@@ -194,7 +212,7 @@ static void mic_tick(void){
 static void au_tick(void){
  DWORD k,now,busy=0;
  mic_tick();
- if(sd_music)src_poll();
+ src_poll();
  if(!au_voice_on)return;
  now=GetTickCount();
  for(k=0;k<3;k++)if(au[k].dev==1&&au[k].h&&(au_inflight(&au[k])||(DWORD)(now-au[k].last)<1000))busy=1;
@@ -208,4 +226,5 @@ static void au_end(void){
  for(k=0;k<3;k++){AU*a=&au[k];if(!a->msgs)continue;add(L" ");dec(k+4);add(L": ");dec(a->msgs);add(L" ");dec(a->bytes);add(L" ");dec(a->starts);add(L" ");dec(a->dropped);add(L" ");
   dec(a->werr);add(L" ");dec(a->queue_max);add(L" ");dec(a->open_rc);nl();}
  field(L"Voice channel requested: ",au_voice_req);field(L"Microphone opened: ",mic_opens);
+ field(L"Switches to the phone asked for: ",ask_n);field(L" not possible: ",ask_refused);
 }

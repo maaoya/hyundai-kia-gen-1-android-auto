@@ -17,7 +17,7 @@
 /* ---- the engine's shared memory (same layout as its navctl.h) ---- */
 #define NAVCTL_MAGIC 0x3156414EUL
 enum { CAR_NONE, CAR_LOADING, CAR_WAIT_PHONE, CAR_PREPARE, CAR_CONNECTING, CAR_LIVE, CAR_ENDED, CAR_RETRY, CAR_REPLUG, CAR_ERROR };
-typedef struct { volatile DWORD magic, want_visible, cmd_start, cmd_end, menu_player, menu_service, state, detail, beat, sessions, player, audio_mode, hint, clock_mode, video_30, go_maps, reserved[16]; } NAVCTL;
+typedef struct { volatile DWORD magic, want_visible, cmd_start, cmd_end, menu_player, menu_service, state, detail, beat, sessions, player, audio_mode, hint, clock_mode, video_30, go_maps, assist, play, phone_first, reserved[13]; } NAVCTL;
 static NAVCTL none, *ctl = &none;
 static const WCHAR ENGINE[] = L"\\Storage Card\\Hyundai147\\HyundaiDiag103.exe";
 static const WCHAR LOGFILE[] = L"\\Storage Card\\I40AA\\LOG.TXT";          /* written only if DEBUG.TXT is in that folder */
@@ -31,6 +31,7 @@ static DWORD map_key; static BOOL menu, stock_map, over_map; static DWORD hint_u
 enum { NAV_ON, NAV_CLOSING, NAV_OFF }; static int nav; static DWORD settle;   /* the stock navigation, see navi_care */
 static BOOL keys_ok; static DWORD own_map;                                    /* button history readable, see keys_open; our own press of MAP */
 static HWND stand_in; static DWORD asked;                                    /* our invisible window in the navigation's place, see navi_proc */
+enum { SND_RADIO = 'r', SND_PHONE = 'p', SND_OFF = 'q' }; static char sound = SND_RADIO; static int src_before = -1;   /* see sound.h: what the user wants to hear, and the source before we changed it */
 static HWND base;                                                          /* the stock screen that is, or was last, on the glass under our page */
 
 /* ---- what Setup could not do while the radio was running ----
@@ -70,6 +71,11 @@ static BOOL finish_setup(const WCHAR *cmd) {                               /* TR
 }
 
 /* ---- log ---- */
+#ifdef ALWAYSLOG                                                           /* the debug version: always, without the status blocks */
+#define LOG_MAX 600000
+#else
+#define LOG_MAX 0x7FFFFFFF
+#endif
 static char line[400]; static int ln;
 static void s8(const char *s) { while (*s && ln < COUNT(line) - 3) line[ln++] = *s++; }
 static void s16(const WCHAR *s) { while (*s && ln < COUNT(line) - 3) line[ln++] = *s < 127 ? (char)*s : '?', s++; }
@@ -77,7 +83,7 @@ static void num(LONG v) { char t[12]; int n = 0; DWORD u = v < 0 ? -v : v; if (v
 static void flush(void) {
     HANDLE h; DWORD n;
     if (debug && (h = CreateFileW(LOGFILE, 0x40000000, 1, NULL, 4, 0x80, NULL)) != INVALID_HANDLE_VALUE) {
-        line[ln++] = '\r'; line[ln++] = '\n'; SetFilePointer(h, 0, NULL, 2); WriteFile(h, line, ln, &n, NULL); CloseHandle(h);
+        line[ln++] = '\r'; line[ln++] = '\n'; if (SetFilePointer(h, 0, NULL, 2) < LOG_MAX) WriteFile(h, line, ln, &n, NULL); CloseHandle(h);
     }
     ln = 0;
 }
@@ -109,12 +115,15 @@ static void mem_diff(void) {
     }
 }
 
+static int source(void) { return mem[1] ? mem[1][0] : 99; }                /* what the radio plays: 0 FM, 1 AM, 2 CD, 3 USB, 4 iPod, 5 Bluetooth, 6 AUX */
+
 /* ---- the page: in the style of the stock software (look.h) ---- */
 typedef struct { const WCHAR *head, *l[3]; } NOTE;
 static const NOTE *message(void) {
     static const NOTE stopped = {L"Android Auto has stopped!", {L"Restart the radio to try again."}},
-        music = {L"The radio is playing something else!", {L"To hear music from your phone, choose", L"MEDIA - Bluetooth audio, then press MAP."}},
+        music = {L"The radio is playing something else!", {L"To hear music from your phone, press", L"RADIO, then MAP, and start it again."}},
         running = {L"Android Auto is running", {L"Touch Show map to go back to it."}},
+        silent = {L"Android Auto is running", {L"The radio is off. To hear it again,", L"touch Radio on or press RADIO."}},
         loading = {L"Please wait...", {L"Android Auto is starting."}},
         wait = {L"No phone connected!", {L"Connect your phone with the USB cable.", L"If it is already connected, unplug it", L"and plug it in again."}},
         prepare = {L"Phone found", {L"Preparing the connection..."}},
@@ -128,7 +137,7 @@ static const NOTE *message(void) {
         failed = {L"Android Auto could not start!", {L"Restart the radio and try again."}};
     if (engine && !WaitForSingleObject(engine, 0)) return &stopped;
     if (hint_until) return &music;
-    if (menu && ctl->state == CAR_LIVE) return &running;
+    if (menu && ctl->state == CAR_LIVE) return source() == 5 ? &silent : &running;
     switch (ctl->state) {
     case CAR_WAIT_PHONE: return &wait;
     case CAR_PREPARE: return &prepare;
@@ -142,11 +151,11 @@ static const NOTE *message(void) {
     return &loading;
 }
 /* What can be touched: the back arrow, and the bar at the bottom with only the buttons that make sense right now. */
-enum { A_NONE, A_BACK, A_HYUNDAI, A_SHOW, A_CONNECT, A_DISCONNECT }; static int down;
+enum { A_NONE, A_BACK, A_HYUNDAI, A_SHOW, A_CONNECT, A_DISCONNECT, A_QUIET, A_RADIO }; static int down;
 static int buttons(int *a) {
     int n = 0; DWORD s = ctl->state;
-    if (nav == NAV_ON && keys_ok) a[n++] = A_HYUNDAI;
-    if (s == CAR_LIVE && menu) a[n++] = A_SHOW;
+    if (s == CAR_LIVE && menu) { a[n++] = A_SHOW; if (source() <= 1) a[n++] = A_QUIET; else if (source() == 5) a[n++] = A_RADIO; }      /* three buttons at most */
+    else if (nav == NAV_ON && keys_ok) a[n++] = A_HYUNDAI;
     if (s == CAR_ENDED) a[n++] = A_CONNECT; else if (s >= CAR_PREPARE && s <= CAR_REPLUG) a[n++] = A_DISCONNECT;
     return n;
 }
@@ -159,7 +168,7 @@ static int touched(LONG x, LONG y) {
 /* Draws the page into memory if anything on it has changed. This is done in the background as well, so that opening the page is no
  * more than one copy to the screen. */
 static BOOL draw_page(void) {
-    static const WCHAR *const name[] = {L"", L"", L"Hyundai map", L"Show map", L"Connect", L"Disconnect"}; static const NOTE *was_m; static int was_n, was_a[3], was_down;
+    static const WCHAR *const name[] = {L"", L"", L"Hyundai map", L"Show map", L"Connect", L"Disconnect", L"Radio off", L"Radio on"}; static const NOTE *was_m; static int was_n, was_a[3], was_down;
     const NOTE *m = message(); int a[3] = {0, 0, 0}, n = buttons(a), i, y = m->l[2] ? 212 : 224;
     if (m == was_m && n == was_n && a[0] == was_a[0] && a[1] == was_a[1] && a[2] == was_a[2] && down == was_down) return FALSE;
     if (!look_open()) return FALSE;
@@ -232,7 +241,11 @@ static void start_engine(void) {
 static BOOL on_glass(HWND w) { RECT r = {0, 0, 0, 0}; return IsWindowVisible(w) && GetWindowRect(w, &r) && r.left < 800 && r.top < 480 && r.right > 0 && r.bottom - r.top >= 120 && r.bottom > 0; }
 /* The page lies over the stock screens without ever becoming the active window: the stock software does not notice it, and no
  * other program has to answer when it goes away. */
-static void mu_hide(const char *why);                                      /* the Bluetooth music screen, see music.h */
+#ifdef MUSIC_SCREEN                                                        /* the Bluetooth music screen, see music.h: not finished, not in the released version */
+static void mu_hide(const char *why);
+#else
+#define mu_hide(why) ((void)0)
+#endif
 static void show_page(BOOL maps) {
     HWND fg = GetForegroundWindow(); mu_hide("map"); if (!shown && fg && on_glass(fg)) base = fg;
     if (!shown) over_map = is_navi(base) || caution();
@@ -307,7 +320,10 @@ static void navi_care(void) {
         if (now - t > 2000) { t = now; n = FindWindowW(L"LGENavi", NULL); if (n && n != stand_in && times < 4) { DestroyWindow(stand_in); stand_in = NULL; t = now - 1000; nav = NAV_ON; } }      /* started again by the main program */
     }
 }
+#ifdef MUSIC_SCREEN
 #include "music.h"
+#endif
+#include "sound.h"
 static void tick(void) {
     static HWND still; static DWORD still_since; HWND fg = GetForegroundWindow(); int k;
 #ifdef TESTCAM                                                             /* emulator only: tell the stock program that a rear camera is connected */
@@ -323,10 +339,14 @@ static void tick(void) {
     new_key(); return;
 #endif
     check_reverse(); auto_start(); navi_care(); if ((fg == last_fg || shown) && draw_page() && shown) InvalidateRect(page, NULL, FALSE);
+#ifndef ALWAYSLOG
     if (debug) mem_diff();
+#endif
     { static DWORD again; if (shown && fg != last_fg) { again = GetTickCount() | 1; InvalidateRect(page, NULL, FALSE); } else if (again && GetTickCount() - again > 150) { again = 0; if (shown) InvalidateRect(page, NULL, FALSE); } }   /* a stock page that comes up under ours paints through it: paint again */
     if (fg != last_fg) { last_fg = fg; if (debug) { say("front:"); if (fg) describe(fg); flush(); } }
     if ((k = new_key()) == K_MAP && own_map) { if (GetTickCount() - own_map < 4000) { last_key = K_MAP; k = 0; } own_map = 0; }   /* our own press, see act */
+    if (k) sound_key(k);
+    sound_tick(); wheel_tick();
     if (k) {
         if (nav == NAV_OFF && (k == K_NAV || k == K_INFO)) k = K_MAP;           /* these belong to the stock navigation: they open the map as well */
         if (k == K_MAP) stock_map = FALSE;                                 /* MAP while Hyundai's map is on: back to Android Auto */
@@ -371,11 +391,16 @@ static void tick(void) {
     if (ctl->state != seen_state || ctl->detail != seen_detail) { seen_state = ctl->state; seen_detail = ctl->detail; say("engine state "); num(seen_state); s8(" detail "); num(seen_detail); flush();
         if (seen_state != CAR_LIVE && menu) { menu = FALSE; hint_until = 0; picture(); }   /* the next connection shows its picture at once */
         if (shown) InvalidateRect(page, NULL, FALSE); }
+#ifdef MUSIC_SCREEN
     mu_tick();
+#endif
 }
 /* Never visible: it only carries the clock of this program, and setup finds the program by it. */
 static LRESULT tab_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
-    if (m == 0x113) { if (wp == 2) mu_watch(); else tick(); return 0; }
+#ifdef MUSIC_SCREEN
+    if (m == 0x113 && wp == 2) { mu_watch(); return 0; }
+#endif
+    if (m == 0x113) { tick(); return 0; }
     return DefWindowProcW(w, m, wp, lp);
 }
 static void act(int a) {
@@ -384,6 +409,7 @@ static void act(int a) {
     else if (a == A_SHOW) { menu = FALSE; hint_until = 0; picture(); }
     else if (a == A_CONNECT) ctl->cmd_start++;
     else if (a == A_DISCONNECT) ctl->cmd_end++;
+    else if (a == A_QUIET || a == A_RADIO) { radio_on(a == A_RADIO); menu = FALSE; hint_until = 0; picture(); }      /* and back to the map */
     InvalidateRect(page, NULL, FALSE);
 }
 static LRESULT page_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
@@ -403,7 +429,11 @@ static LRESULT page_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 int Entry(HINSTANCE inst, HINSTANCE prev, const WCHAR *cmd, int show) {
     WNDCLASSW c = {0}; MSG m; HANDLE h; (void)prev; (void)show;
     if (finish_setup(cmd)) { TerminateProcess((HANDLE)0x42, 0x100); return 0; }          /* 0x100: "ended on purpose" for the stock process monitor */
-    debug = GetFileAttributesW(DEBUGFILE) != 0xFFFFFFFF; say("i40 AA started ("); s16(MARK); s8("), command line: "); if (cmd) s16(cmd); flush();
+    debug = GetFileAttributesW(DEBUGFILE) != 0xFFFFFFFF;
+#ifdef ALWAYSLOG
+    debug = TRUE;
+#endif
+    say("i40 AA started ("); s16(MARK); s8("), command line: "); if (cmd) s16(cmd); flush();
     me = inst; CreateMutexW(NULL, FALSE, L"I40AA_ONE"); if (GetLastError() == 183) return 0;
 #ifdef TESTMD                                                              /* emulator only: play the USB stick ("\\MD") */
     make_md();
@@ -412,10 +442,16 @@ int Entry(HINSTANCE inst, HINSTANCE prev, const WCHAR *cmd, int show) {
     { NAVCTL *p = h ? MapViewOfFile(h, 2, 0, 0, 0) : NULL; if (p) ctl = p; }
     if (ctl->magic != NAVCTL_MAGIC) { ctl->want_visible = 0; ctl->video_30 = 1; ctl->magic = NAVCTL_MAGIC; }
     seen_menu = ctl->menu_player + ctl->menu_service; seen_hint = ctl->hint;
-    c.inst = inst; c.proc = tab_proc; c.name = L"I40AA_TAB"; RegisterClassW(&c); c.proc = page_proc; c.name = L"I40AA_PAGE"; RegisterClassW(&c); c.proc = navi_proc; c.name = L"LGENavi"; RegisterClassW(&c); c.proc = mu_proc; c.name = L"I40AA_MUSIC"; RegisterClassW(&c);
+    c.inst = inst; c.proc = tab_proc; c.name = L"I40AA_TAB"; RegisterClassW(&c); c.proc = page_proc; c.name = L"I40AA_PAGE"; RegisterClassW(&c); c.proc = navi_proc; c.name = L"LGENavi"; RegisterClassW(&c); c.proc = ear_proc; c.name = L"BARNEY"; RegisterClassW(&c);
+#ifdef MUSIC_SCREEN
+    c.proc = mu_proc; c.name = L"I40AA_MUSIC"; RegisterClassW(&c);
+#endif
     page = CreateWindowExW(0x08000088, L"I40AA_PAGE", L"I40AA", 0x80000000, 0, 0, 800, 480, NULL, NULL, inst, NULL);
     tab = CreateWindowExW(0x08000088, L"I40AA_TAB", L"I40AATAB", 0x80000000, 352, 0, 96, 26, NULL, NULL, inst, NULL);
-    mem_open(); keys_open(); mu_start(inst);
+    mem_open(); keys_open(); sound_load();
+#ifdef MUSIC_SCREEN
+    mu_start(inst);
+#endif
     SetTimer(tab, 1, 50, NULL);
     while (GetMessageW(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
     return 0;

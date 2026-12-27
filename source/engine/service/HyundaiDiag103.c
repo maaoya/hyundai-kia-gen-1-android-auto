@@ -15,7 +15,7 @@ static DWORD used, truncated;
 #include "navctl.h"
 static DWORD log_hold;                    /* a session is running: report text waits in memory, no writing to the card meanwhile */
 static DWORD car_mode,quiet,car_end_seen,car_ending;static NAVCTL*ctl;
-static void au_play(DWORD k,const BYTE*p,DWORD n);static void au_focus(DWORD type);
+static void au_play(DWORD k,const BYTE*p,DWORD n);static DWORD au_focus(DWORD type);
 static void car_tick(void);static void car_session_begin(void);static void car_session_end(void);
 static void car_config(const BYTE*p,DWORD n);static void car_focus_setup(void);static void car_focus_request(DWORD mode);
 static WCHAR path[MAX_PATH], outpath[MAX_PATH], capture_path[MAX_PATH];

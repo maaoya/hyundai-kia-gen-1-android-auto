@@ -5,7 +5,7 @@
  * Wire format (aasdk/openauto, f1xpl master): frame = channel, flags, 2-byte size [, 4-byte plaintext total for FIRST],
  * payload. Flags: FIRST 1, LAST 2, BULK 3, CONTROL 4, ENCRYPTED 8. Encryption is per frame: every encrypted frame payload is
  * a whole number of TLS records. Messages are joined per channel (FIRST..LAST). Message = 2-byte id + protobuf body.
- * Channels: 1 input, 2 sensors, 3 picture, 5 spoken guidance; 4 music and 6 system sounds only with MUSIC.TXT. */
+ * Channels: 1 input, 2 sensors, 3 picture, 4 music, 5 spoken guidance, 6 system sounds, 7 microphone. */
 #define AA_CHANNELS 8
 #define AA_FIRST 1
 #define AA_LAST 2
@@ -44,7 +44,7 @@ static DWORD aa_verdict_code,aa_t0;
 /* damaged data from the phone: messages left out or played anyway, how many in a row, and what the TLS layer had counted before */
 static DWORD dmg_msgs,dmg_run,dmg_base[3],ch_bad[AA_CHANNELS];
 #define DMG_MAX 8
-static DWORD sd_30,sd_music,bye_ack,prio_high,prio_changes;
+static DWORD sd_30,sd_t0,bye_ack,prio_high,prio_changes;
 
 static void mcopy(BYTE*d,const BYTE*s,DWORD n){memcpy(d,s,n);}
 
@@ -126,10 +126,11 @@ static DWORD sd_audio(BYTE*o,DWORD p,DWORD ch,DWORD type,DWORD rate,DWORD chans)
  return pm(o,p,1,a,na);
 }
 #define KEY_NAVIGATION 65538UL                                           /* opens the phone's map application, full screen */
+#define KEY_ASSISTANT 84UL                                               /* the voice button: the Assistant listens */
 static DWORD sd_build(BYTE*o){
- BYTE a[96],b[64],c[32];DWORD p=0,na,nb,nc;WCHAR q[MAX_PATH];
+ BYTE a[96],b[64],c[32];DWORD p=0,na,nb,nc;
  nc=pf(c,0,1,800);nc=pf(c,nc,2,480);                              /* TouchConfig */
- nb=pf(b,0,1,KEY_NAVIGATION);nb=pm(b,nb,2,c,nc);                  /* InputChannel: supported_keycodes, touch_screen_config */
+ nb=pf(b,0,1,KEY_NAVIGATION);nb=pf(b,nb,1,KEY_ASSISTANT);nb=pm(b,nb,2,c,nc);                  /* InputChannel: supported_keycodes, touch_screen_config */
  na=pf(a,0,1,1);na=pm(a,na,4,b,nb);p=pm(o,p,1,a,na);
  nc=pf(c,0,1,13);nb=pm(b,0,1,c,nc);nc=pf(c,0,1,10);nb=pm(b,nb,1,c,nc);   /* DRIVING_STATUS, NIGHT_DATA */
  na=pf(a,0,1,2);na=pm(a,na,2,b,nb);p=pm(o,p,1,a,na);
@@ -138,8 +139,7 @@ static DWORD sd_build(BYTE*o){
  nb=pf(b,0,1,3);nb=pm(b,nb,4,c,nc);nb=pf(b,nb,5,1);               /* AVChannel VIDEO, available_while_in_call */
  na=pf(a,0,1,3);na=pm(a,na,3,b,nb);p=pm(o,p,1,a,na);
  p=sd_audio(o,p,5,1,16000,1);                                     /* spoken guidance */
- sibling(q,L"MUSIC.TXT");sd_music=GetFileAttributesW(q)!=0xffffffffUL;   /* later option: phone music over the cable as well */
- if(sd_music){p=sd_audio(o,p,4,3,48000,2);p=sd_audio(o,p,6,2,16000,1);}
+ p=sd_audio(o,p,4,3,48000,2);p=sd_audio(o,p,6,2,16000,1);         /* music (and news, podcasts, ...), system sounds */
 #ifndef NO_MIC
  /* the phone refuses a unit without a microphone entry ("Critical error 2 detail: 24 msg: No audio/mic"); opened only while the phone listens */
  nc=pf(c,0,1,16000);nc=pf(c,nc,2,16);nc=pf(c,nc,3,1);nb=pf(b,0,1,1);nb=pm(b,nb,2,c,nc);nb=pf(b,nb,3,1);
@@ -151,14 +151,14 @@ static DWORD sd_build(BYTE*o){
 }
 static void control_msg(DWORD id,const BYTE*b,DWORD n){
  BYTE o[512];DWORD v=0;
- if(id==0x0005){sd_req++;if(sess_send(0,0,0x0006,o,sd_build(o)))sd_resp++;}
+ if(id==0x0005){sd_req++;sd_t0=GetTickCount();if(sess_send(0,0,0x0006,o,sd_build(o)))sd_resp++;}
  else if(id==0x000b)sess_send(0,0,0x000c,b,n);                            /* PingResponse echoes the timestamp */
  else if(id==0x000c)ping_resp++;
  else if(id==0x000d){nav_focus++;send_status(0,0,0x000e,1,2);}
  else if(id==0x000f){shutdown_req++;sess_send(0,0,0x0010,o,0);aa_stop_reason=6;}
  else if(id==0x0010)bye_ack=1;
  else if(id==0x0011)return;                                               /* voice session of the Assistant: not used */
- else if(id==0x0012){audio_focus++;pb_get(b,n,1,&v);send_status(0,0,0x0013,1,v==4?3:1);au_focus(v);}
+ else if(id==0x0012){audio_focus++;pb_get(b,n,1,&v);send_status(0,0,0x0013,1,au_focus(v));}
  else unknown(0,id,0,n);
 }
 static void sensor_event(DWORD type){
@@ -300,7 +300,7 @@ static void aa_session(void){
  car_session_end();log_hold=0;                                 /* the picture goes away before the report is written */
  field(L"Session stop reason: ",aa_stop_reason);
  add(L"(5=detached 6=shutdown 7=receive error 8=decrypt error 9=frame desync 11=phone quiet 12=accessory lost 13=send stuck 15=ended from the menu 16=picture setting changed)\r\n");
- field(L"Goodbye answered by the phone: ",bye_ack);field(L"Pictures a second asked for: ",sd_30?30:60);field(L"Music over the cable: ",sd_music);
+ field(L"Goodbye answered by the phone: ",bye_ack);field(L"Pictures a second asked for: ",sd_30?30:60);
  tm_report();
  field(L"Session ms: ",aa_session_ms);field(L"Bytes received: ",aa_rx_bytes);field(L"First picture at ms: ",vid_first_ms);
  field(L"Frames: ",aa_rx_frames);field(L"Messages: ",aa_rx_msgs);field(L"Decrypt errors: ",aa_dec_err);hf(L"Last decrypt result: ",aa_dec_rc);

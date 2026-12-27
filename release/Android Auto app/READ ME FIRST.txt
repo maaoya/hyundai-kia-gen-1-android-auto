@@ -6,8 +6,9 @@ What it is
   The MAP button opens Google Maps from your phone.
   Nothing has to be installed on the phone: the radio talks straight to the
   phone's own Android Auto over the USB cable.
-  Only the map: no phone calls, no messages, no music from Android Auto.
-  Music and calls stay with the radio, over Bluetooth as before.
+  Maps, Google Assistant, and music, news and podcasts from the phone's
+  Android Auto play through the car. Phone calls stay with the radio, over
+  Bluetooth as before.
 
 What happens to Hyundai's navigation
   Its files are not changed, replaced or deleted.
@@ -78,8 +79,16 @@ Android Auto head unit projects. Google can block it at any time.
    - MAP, NAV and INFO open Google Maps. RADIO, MEDIA, PHONE and SETUP open
      the radio's own screens.
    - The arrow at the top right goes back.
-   - Music: choose MEDIA > Bluetooth audio on the radio.
    - Menu: hold the top left corner of the picture for 2 seconds.
+   - Music or news: start it on the Android Auto screen. FM goes silent by
+     itself. Press RADIO to hear FM again: the phone's music pauses.
+     When the phone is unplugged, FM comes back after about 5 seconds.
+     If a CD or a USB stick is playing, press RADIO first.
+   - No radio at all: open the menu and touch "Radio off". It stays off, also
+     after a restart (FM can be heard for a few seconds while the radio
+     starts). Press RADIO, or touch "Radio on", to hear it again.
+   - Google Assistant: press the voice button on the steering wheel while the
+     phone is connected. Without a phone it is Hyundai's voice control.
 
    CHECK THIS FIRST, WHILE PARKED
    - Put it in reverse with the map open: the camera must show at once

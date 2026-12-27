@@ -6,7 +6,7 @@
  * It only ADDS files and never renames, overwrites or deletes a file of Hyundai's:
  *   \Storage Card\System\Herbert.exe    our program (the stock software starts it by itself if it is there)
  *   \Storage Card\Hyundai147\           the Android Auto engine (Hyundai-Gen15-AA-Mod, cut down to the map)
- *   \Storage Card\I40AA\                two empty marker files of the app; a log only if DEBUG.TXT is in it
+ *   \Storage Card\I40AA\                small marker files of the app (SOUND.TXT: radio off or on); a log only if DEBUG.TXT is in it
  * Run it again to update or to remove everything.
  * The checks (is this the tested radio? compare every byte; decoder taken from the radio's own files) are the
  * original project's installer code, included below. Its own entry point, which swaps the navigation, is not linked in. */

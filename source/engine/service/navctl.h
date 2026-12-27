@@ -21,6 +21,9 @@ typedef struct {
  volatile DWORD clock_mode;          /* not used any more (was: the radio's clock from the relay app) */
  volatile DWORD video_30;            /* launcher: 1 = ask the phone for 30 pictures a second (usual), 0 = 60 (menu option) */
  volatile DWORD go_maps;             /* launcher: counter - MAP pressed: open the phone's map, full screen (i40 Maps variant) */
- DWORD reserved[16];
+ volatile DWORD assist;              /* launcher: counter - voice button on the steering wheel: open the phone's Assistant */
+ volatile DWORD play;                /* service: counter - music comes from the phone while the radio plays FM, AM or AUX: the launcher switches the source */
+ volatile DWORD phone_first;         /* launcher: 1 = music that the phone starts by itself right after connecting may take over from the radio */
+ DWORD reserved[13];
 } NAVCTL;
 #endif

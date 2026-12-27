@@ -1,4 +1,4 @@
-The map-only Android Auto engine for the i40 (LG GEN15 radio)
+The Android Auto engine for the i40 (LG GEN15 radio)
 
 A modified version of Hyundai-Gen15-AA-Mod 0.7.1, Copyright (C) 2026 kvonloraque, GPL-3.0
 (https://github.com/kvonloraque/Hyundai-Gen15-AA-Mod). Modified 2026-12-27. GPL-3.0 applies to this version as well.
@@ -21,8 +21,11 @@ Tested on the emulator with the radio's original USB software and a real phone (
 WHAT ELSE IS MODIFIED
 service\  -> HyundaiDiag103.exe (build_service.py)
   - The link is usb103.c. The link through the helper app, and the test modes are gone.
-  - Channels: touch, picture, spoken guidance. The microphone is opened only while the phone listens
-    (Google Assistant): 16 kHz mono from the radio's wave input 1. Not yet in the normal version in "release". Phone music and system sounds are announced only if MUSIC.TXT is in the Hyundai147 folder.
+  - Channels: touch, picture, music, spoken guidance, system sounds. The microphone is opened only while the phone listens
+    (Google Assistant): 16 kHz mono from the radio's wave input 1.
+  - Music from the phone is heard only while the radio's audio source is Bluetooth. When music arrives during FM, AM or AUX, the engine
+    asks the app to switch the source (NAVCTL.play, see app\sound.h). When the source leaves Bluetooth, the phone is told to pause.
+  - The voice button of the steering wheel is sent to the phone as key 84 (NAVCTL.assist): it opens the Assistant.
   - Google Maps is opened on the phone (key 65538) when the connection starts and each time MAP is pressed.
   - Data is decrypted in place and written straight into the player's ring buffer; frames are parsed without a copy.
   - The answer to a picture is held back while the player is more than 3 pictures behind (400 ms at most), so that the phone skips

@@ -41,7 +41,9 @@ To download everything, press the green **Code** button at the top of this page,
 
 - The **MAP** button of the radio opens Google Maps from your phone, with touch and spoken directions.
 - **Nothing has to be installed on the phone.** The radio talks straight to the Android Auto that is already there, over the USB cable, like a new car does.
-- It does only the map, so it stays small and fast. Music and phone calls stay with the radio, over Bluetooth as before.
+- **Music, news and podcasts** from Android Auto play through the car. FM goes silent by itself, and the **RADIO** button brings it back.
+- The **voice button on the steering wheel** opens Google Assistant while the phone is connected. Otherwise it is Hyundai's voice control, as before.
+- Phone calls stay with the radio, over Bluetooth as before.
 - It is a normal Windows CE program that runs beside Hyundai's software. No Hyundai file is changed, replaced or deleted.
 - While the phone is connected, Hyundai's navigation is closed to give Google Maps more power. It is back at the next start of the radio.
 - You can remove it again with the same USB stick.
@@ -139,8 +141,9 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
 
 - Start the radio with the phone plugged in and it connects by itself.
 - **MAP**, **NAV** and **INFO** open Google Maps. **RADIO**, **MEDIA**, **PHONE** and **SETUP** open the radio's own screens.
-- For music, choose **MEDIA** and Bluetooth audio.
-- Hold the top left corner of the map for 2 seconds to open the menu of the app.
+- Start music or news on the Android Auto screen and FM goes silent. Press **RADIO** to hear FM again; the phone's music pauses. If a CD or a USB stick is playing, press **RADIO** first.
+- Hold the top left corner of the map for 2 seconds to open the menu of the app. **Radio off** silences the radio and stays that way after a restart, until you press **RADIO** or touch **Radio on**. While the radio starts, FM can be heard for a few seconds.
+- Press the voice button on the steering wheel to talk to Google Assistant.
 
 ### Update or remove it
 
@@ -194,7 +197,7 @@ Good to know:
 
 This project is free software under the [GPL-3.0](LICENSE). It builds on the work of others:
 
-- [Hyundai-Gen15-AA-Mod](https://github.com/kvonloraque/Hyundai-Gen15-AA-Mod) 0.7.1 by kvonloraque: the Android Auto engine, the USB driver and the player. The engine and driver here are [changed](source/engine/README.txt): only maps, faster, and connected directly to the phone.
+- [Hyundai-Gen15-AA-Mod](https://github.com/kvonloraque/Hyundai-Gen15-AA-Mod) 0.7.1 by kvonloraque: the Android Auto engine, the USB driver and the player. The engine and driver here are [changed](source/engine/README.txt): faster, made for this radio's buttons, and connected directly to the phone.
 - [Mbed TLS](https://github.com/Mbed-TLS/mbedtls): encryption.
 - [aasdk](https://github.com/f1xpl/aasdk): the public head unit certificate that Android Auto asks for. Google can block it at any time, and the app would then stop connecting.
 - [MediaNavMods](https://github.com/yosicovich/MediaNavMods) by yosicovich: the format of the update files.
