@@ -16,13 +16,13 @@ byte at the end of a transfer arrives wrong. This version talks to the phone's o
     in the content. The TLS layer lets up to four wrong bytes there pass and counts them (tls\damage.c). This gives up TLS's
     protection against somebody who changes the data on the cable between phone and radio.
   - After a session the phone does not listen any more until its USB has been disconnected. The driver resets the port for that.
-Tested on the emulator with the radio's original USB software and a real phone (Galaxy S21). Not yet tested in a car.
+Tested on the emulator with the radio's original USB software and a real phone (Galaxy S21), and in one real i40 (Galaxy S23 Ultra).
 
 WHAT ELSE IS MODIFIED
 service\  -> HyundaiDiag103.exe (build_service.py)
-  - The link is usb103.c. The link through the helper app, test modes and microphone recording are gone.
-  - Channels: touch, picture, spoken guidance. A microphone is announced because the phone refuses to connect without one, but it
-    is never opened. Phone music and system sounds are announced only if MUSIC.TXT is in the Hyundai147 folder.
+  - The link is usb103.c. The link through the helper app, and the test modes are gone.
+  - Channels: touch, picture, spoken guidance. The microphone is opened only while the phone listens
+    (Google Assistant): 16 kHz mono from the radio's wave input 1. Not yet in the normal version in "release". Phone music and system sounds are announced only if MUSIC.TXT is in the Hyundai147 folder.
   - Google Maps is opened on the phone (key 65538) when the connection starts and each time MAP is pressed.
   - Data is decrypted in place and written straight into the player's ring buffer; frames are parsed without a copy.
   - The answer to a picture is held back while the player is more than 3 pictures behind (400 ms at most), so that the phone skips
@@ -30,8 +30,8 @@ service\  -> HyundaiDiag103.exe (build_service.py)
   - A key frame is asked for again if none came, or after a dropped picture.
   - The radio's decoder refuses H.264 level 3.2 and higher. If the phone announces one, it is changed to 3.0 on the way to the player.
   - Debug version (build_service.py <out.exe> -DMAPLOG, watch103.c): the player runs under a debugger, and every start of the map is
-    written to MAPLOG.TXT when it ends. It is in "release\Android Auto app\USB stick DEBUG". The normal version there does not have the
-    level change yet. The setup's button "Save log" copies the logs to the stick.
+    written to MAPLOG.TXT when it ends. It is in "release\Android Auto app\USB stick DEBUG". The setup's button "Save log"
+    copies the logs to the stick.
   - The two decoder files from the radio's firmware have no relocations. If their addresses are taken, as in a real i40, the player
     crashes. The setup now adds the relocations (make_movable in app\setup.c).
   - No writes to the memory card while connected. Shorter waits before a new connection. A goodbye is sent after errors too.

@@ -134,11 +134,66 @@ static void au_setup(void){
 static void au_begin(void){
  memset(au,0,sizeof(au));
  au_voice_on=au_voice_req=0;au_mode=ctl->audio_mode?1:0;au_trim=0;au_setup();
- src_open();src_now=src_cand=99;src_count=0;foc_music=foc_taken=0;
+ src_open();src_now=src_cand=99;src_count=0;foc_music=foc_taken=0;mic_opens=0;
+}
+/* ---- the car's microphone for the Assistant (channel 7), from the original project ----
+ * As the radio's own voice program records (Snowball.exe): wave input device 1, 16 kHz, 16 bit, mono - the format announced to the
+ * phone. The phone says when to listen; blocks of 32 ms are sent as they fill.
+ * A sound block must not be the last message of a transfer: tx_flush() pads that one, and the padding would be heard. So a ping goes
+ * right behind each block, in the same transfer. */
+#define MIC_SLOTS 16
+#define MIC_BYTES 1024
+static HWAVEIN mic_h;static WAVEHDR mic_hdr[MIC_SLOTS];static BYTE mic_buf[MIC_SLOTS][MIC_BYTES];
+static DWORD mic_next,mic_sent,mic_rc,mic_dev,mic_peak,mic_drop;
+static void mic_close(void){
+ DWORD i;if(!mic_h)return;
+ waveInStop(mic_h);waveInReset(mic_h);
+ for(i=0;i<MIC_SLOTS;i++)if(mic_hdr[i].dwFlags)waveInUnprepareHeader(mic_h,&mic_hdr[i],sizeof(WAVEHDR));
+ waveInClose(mic_h);mic_h=NULL;
+ add(L"Microphone closed: blocks ");dec(mic_sent);add(L", acknowledged ");dec(mic_acked);add(L", dropped ");dec(mic_drop);field(L", loudest sample ",mic_peak);checkpoint();
+}
+static void mic_give(DWORD i){
+ WAVEHDR*h=&mic_hdr[i];memset(h,0,sizeof(*h));h->lpData=(LPSTR)mic_buf[i];h->dwBufferLength=MIC_BYTES;
+ if(waveInPrepareHeader(mic_h,h,sizeof(*h))||waveInAddBuffer(mic_h,h,sizeof(*h)))h->dwFlags=0;
+}
+static void mic_start(void){
+ WAVEFORMATEX w;DWORD i,k;static const DWORD dev[2]={1,0};
+ mic_close();
+ w.wFormatTag=WAVE_FORMAT_PCM;w.nChannels=1;w.nSamplesPerSec=16000;w.wBitsPerSample=16;w.nBlockAlign=2;w.nAvgBytesPerSec=32000;w.cbSize=0;
+ for(k=0;k<2;k++){mic_h=NULL;mic_dev=dev[k];mic_rc=waveInOpen(&mic_h,dev[k],&w,0,0,CALLBACK_NULL);if(!mic_rc&&mic_h)break;mic_h=NULL;}
+ mic_opens++;mic_next=mic_sent=mic_acked=mic_peak=mic_drop=0;
+ add(L"Microphone open: result ");dec(mic_rc);field(L", device ",mic_dev);checkpoint();
+ if(!mic_h)return;
+ for(i=0;i<MIC_SLOTS;i++)mic_give(i);
+ waveInStart(mic_h);
+}
+static void mic_request(DWORD open){                     /* accepted even without a device: silence, not a broken session */
+ BYTE o[8];DWORD p;
+ if(open)mic_start();else mic_close();
+ p=pf(o,0,1,0);p=pf(o,p,2,0);sess_send(7,0,0x8006,o,p);
+}
+static void mic_tick(void){
+ static BYTE m[8+MIC_BYTES];BYTE o[16];DWORD n,i,lo,hi;
+ while(mic_h&&(mic_hdr[mic_next].dwFlags&WHDR_DONE)){
+  n=mic_hdr[mic_next].dwBytesRecorded;if(n>MIC_BYTES)n=MIC_BYTES;n&=~1UL;
+  if(n){
+   for(i=0;i<n;i+=2){long s=*(short*)(mic_buf[mic_next]+i);DWORD a=(DWORD)(s<0?-s:s);if(a>mic_peak)mic_peak=a;}
+   if(mic_sent-mic_acked<40){
+    if(txm_n>TXM_MAX-4||txm_base+MIC_BYTES+200>3400)tx_flush();             /* room for both, so that nothing is sent between them */
+    mul64(GetTickCount(),1000,&lo,&hi);
+    for(i=0;i<4;i++){m[i]=(BYTE)(hi>>(24-8*i));m[4+i]=(BYTE)(lo>>(24-8*i));}
+    mcopy(m+8,mic_buf[mic_next],n);if(sess_send(7,0,0x0000,m,8+n))mic_sent++;
+    o[0]=0x08;if(sess_send(0,0,0x000b,o,pv64(o,1,lo,hi)))ping_sent++;
+   }else mic_drop++;
+  }
+  waveInUnprepareHeader(mic_h,&mic_hdr[mic_next],sizeof(WAVEHDR));mic_give(mic_next);
+  mic_next=(mic_next+1)%MIC_SLOTS;
+ }
 }
 /* Every session loop: give the voice channel back ~1 s after the last spoken data. */
 static void au_tick(void){
  DWORD k,now,busy=0;
+ mic_tick();
  if(sd_music)src_poll();
  if(!au_voice_on)return;
  now=GetTickCount();
@@ -148,9 +203,9 @@ static void au_tick(void){
 static void au_end(void){
  DWORD k;
  for(k=0;k<3;k++)au_close(&au[k]);
- au_voice(0);
+ au_voice(0);mic_close();
  add(L"=== SOUND (channel: messages, bytes, starts after a gap, dropped, write errors, longest queue, last open result) ===\r\n");
  for(k=0;k<3;k++){AU*a=&au[k];if(!a->msgs)continue;add(L" ");dec(k+4);add(L": ");dec(a->msgs);add(L" ");dec(a->bytes);add(L" ");dec(a->starts);add(L" ");dec(a->dropped);add(L" ");
   dec(a->werr);add(L" ");dec(a->queue_max);add(L" ");dec(a->open_rc);nl();}
- field(L"Voice channel requested: ",au_voice_req);
+ field(L"Voice channel requested: ",au_voice_req);field(L"Microphone opened: ",mic_opens);
 }

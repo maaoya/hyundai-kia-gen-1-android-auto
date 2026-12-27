@@ -24,7 +24,7 @@ by: Claude and معاوية السامرائي
 </div>
 
 > [!WARNING]
-> **Experimental, and for the Hyundai i40 only so far.** It has been tested on an emulated radio on a PC, with a real phone. It has never been installed in a car.
+> **Experimental, and for the Hyundai i40 only so far.** It has been tested on an emulated radio on a PC, and it has worked in one real i40 so far (December 2026, with a Galaxy S23 Ultra).
 > You use it at your own risk. Install and test it only while parked.
 
 ## What you get
@@ -145,6 +145,8 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
 ### Update or remove it
 
 Do the same as for installing, but touch **Update** or **Remove** on the setup page. The radio restarts by itself. After **Remove**, only Hyundai's own files are left on the radio.
+
+If the map does not open, leave the radio on, unplug the phone, plug in the stick and touch **Save log** on the same page. The reports are then on the stick, in the folder `AndroidAuto\LOGS`.
 
 ## GEN15 Radio Emulator
 

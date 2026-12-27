@@ -22,7 +22,7 @@
 static DWORD live_geom,live_started,live_fed,live_touch_sent,live_idr_seen,live_need_idr;
 static void live_au(BYTE*,DWORD);static void live_config(const BYTE*,DWORD);static BOOL live_start(void);
 static void live_pump(void);static BOOL live_player_gone(void);static DWORD live_waiting(void);static DWORD live_behind(void);
-static DWORD pv64(BYTE*,DWORD,DWORD,DWORD);static void mul64(DWORD,DWORD,DWORD*,DWORD*);static void live_reset(void);
+static DWORD pv64(BYTE*,DWORD,DWORD,DWORD);static void mul64(DWORD,DWORD,DWORD*,DWORD*);static void live_reset(void);static void mic_request(DWORD open);static DWORD mic_acked,mic_opens;
 
 static DWORD vid_raw[(AA_MAX_AU+32)/4];         /* channel 3: id + timestamp + picture; starts at +2, so the picture itself is word aligned */
 #define vid_msg ((BYTE*)vid_raw+2)
@@ -141,7 +141,7 @@ static DWORD sd_build(BYTE*o){
  sibling(q,L"MUSIC.TXT");sd_music=GetFileAttributesW(q)!=0xffffffffUL;   /* later option: phone music over the cable as well */
  if(sd_music){p=sd_audio(o,p,4,3,48000,2);p=sd_audio(o,p,6,2,16000,1);}
 #ifndef NO_MIC
- /* the phone refuses a unit without a microphone entry ("Critical error 2 detail: 24 msg: No audio/mic"); announced, never used */
+ /* the phone refuses a unit without a microphone entry ("Critical error 2 detail: 24 msg: No audio/mic"); opened only while the phone listens */
  nc=pf(c,0,1,16000);nc=pf(c,nc,2,16);nc=pf(c,nc,3,1);nb=pf(b,0,1,1);nb=pm(b,nb,2,c,nc);nb=pf(b,nb,3,1);
  na=pf(a,0,1,7);na=pm(a,na,5,b,nb);p=pm(o,p,1,a,na);
 #endif
@@ -186,8 +186,8 @@ static void av_msg(DWORD ch,DWORD id,BYTE*b,DWORD n,DWORD fl){
  else if(id==0x8001){if(pb_get(b,n,1,&v))av_session[ch]=v;start_mask|=1UL<<ch;}
  else if(id==0x8002)return;                                               /* stop: nothing to do */
  else if(id==0x8007&&ch==3){focus_req++;pb_get(b,n,2,&v);car_focus_request(v);}
- else if(id==0x8005&&ch==7){p=pf(o,0,1,0);p=pf(o,p,2,0);sess_send(7,0,0x8006,o,p);}      /* microphone asked for: accepted, silence */
- else if(id==0x8004&&ch==7)return;
+ else if(id==0x8005&&ch==7){pb_get(b,n,1,&v);mic_request(v);}             /* the phone starts (1) or stops (0) listening */
+ else if(id==0x8004&&ch==7)mic_acked++;
  else if(id==0x0000||id==0x0001){
   media_msgs[ch]++;
   if(ch==3){

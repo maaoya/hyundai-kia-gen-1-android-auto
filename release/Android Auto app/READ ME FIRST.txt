@@ -15,7 +15,8 @@ What happens to Hyundai's navigation
   radio has more power for Google Maps. It is back after the next radio start
   and stays on as long as no phone is connected.
 
-EXPERIMENTAL. It has only been tried on a PC copy of the radio, never in a car.
+EXPERIMENTAL. It has been tried on a PC copy of the radio, and it has worked in
+one real Hyundai i40 so far (December 2026, phone: Galaxy S23 Ultra).
 Install and test only while parked. You do this at your own risk.
 
 The certificate Android Auto asks for is included (hu_cert.der, hu_key.der).
@@ -65,6 +66,9 @@ Android Auto head unit projects. Google can block it at any time.
    - The page says what happened. Take a photo of it.
    - If the radio does not restart by itself, the page tells you after a
      moment: hold EJECT, then press and turn the volume knob.
+   - The map does not open: leave the radio on, unplug the phone, plug in the
+     stick, open the page "Android Auto" as in step 3 and touch "Save log".
+     The reports are then on the stick, in the folder AndroidAuto\LOGS.
 
 6. USE
    - Unlock the phone, connect it with a data cable, press MAP.
