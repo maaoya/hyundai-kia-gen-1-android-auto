@@ -1,0 +1,25 @@
+# Author
+
+Android Auto for the factory LG GEN15 radio. Copyright (C) 2026 kvonloraque, GPL-3.0 (see LICENSE).
+Original project: https://github.com/kvonloraque/Hyundai-Gen15-AA-Mod
+
+# Third-party software
+
+| Part | Origin | Licence |
+|---|---|---|
+| `radio/tls` and `HyundaiTLS15.dll` in releases | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6, commit `82e69999f91126589a28b70dd75b69fbcabe2711`, with `mbedtls_x509_tz.patch` (accepts a time zone offset in certificate dates) | Apache-2.0 OR GPL-2.0-or-later; used here under Apache-2.0 |
+| `radio/player` | DirectShow source approach informed by [TheSecondPath/aaview-ce](https://github.com/TheSecondPath/aaview-ce), commit `982d336bdc6e72c2d58f7e3ec66de9a5de74e8f2` | GPL-3.0 |
+| `hu_cert.der`, `hu_key.der` | The public head unit certificate from [aasdk](https://github.com/f1xpl/aasdk), src/Messenger/Cryptor.cpp, Copyright (C) 2018 f1x.studio (Michal Szwaj) | GPL-3.0 |
+| Android Auto message layout | Message numbers and fields follow the open-source projects aasdk and openauto | - |
+
+Not included, because they are not ours to distribute: the radio's firmware (NK.bin), `DecodeFilter.dll`, `VideoRenderer.dll`, Microsoft's Windows CE compiler and SDK. The setup takes the two decoder files out of the firmware that is already on the radio.
+
+Hyundai, Kia, LG, Android, Android Auto, Google, Apple CarPlay and Windows are trademarks of their owners. This project is not affiliated with or endorsed by any of them.
+
+# Modified version
+
+This folder has a modified version, made 2026-12-27: HyundaiDiag103.exe and HyundaiTLS15.dll are cut down to the map, made faster and connected directly to the phone's Android Auto; HyundaiCapture103.dll (USB driver) moves data without damaging it; HyundaiPlay103.exe is the original release 0.7.1. Herbert.exe and Setup.exe were written for this project. All of it is under GPL-3.0. Sources and the list of changes: folder source of https://github.com/maaoya/hyundai-kia-gen-1-android-auto (engine/README.txt). Whoever gives this folder to someone else has to give these sources with it, or say where they are.
+
+# Debug version
+
+This folder is the DEBUG version: HyundaiDiag103.exe writes a log of every start of the map (MAPLOG.TXT, only on the radio), and accepts phones that announce H.264 level 3.2 or higher. Setup.exe has a button "Save log" that copies the logs to the USB stick, folder AndroidAuto\LOGS. Built from the same sources with build_service.py -DMAPLOG.

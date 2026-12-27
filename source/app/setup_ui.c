@@ -4,11 +4,11 @@
 int AddFontResourceW(const WCHAR *);
 #define COUNT(a) (int)(sizeof(a) / sizeof((a)[0]))
 typedef struct { int tile, i, n, id; const WCHAR *label, *second; } BUTTON;
-static HWND win; static BOOL gone; static BUTTON btn[3]; static int nbtn, down = -1, answer = -1, percent, bar; static BOOL ready;
+static HWND win; static BOOL gone; static BUTTON btn[4]; static int nbtn, down = -1, answer = -1, percent, bar; static BOOL ready;
 static const WCHAR *title, *head, *text[6], *step; static int ntext, small, credit, text_y;
 
 static void place(const BUTTON *b, RECT *r) {
-    static const short x[4][3] = {{0}, {307}, {186, 428}, {106, 307, 508}};
+    static const short x[5][4] = {{0}, {307}, {186, 428}, {106, 307, 508}, {10, 208, 406, 604}};
     if (b->tile) { r->left = x[b->n][b->i]; r->right = r->left + 186; r->top = 208; r->bottom = 311; } else look_bar_at(b->i, b->n, r);
 }
 static void draw_buttons(void) { int k; RECT r; for (k = 0; k < nbtn; k++) if (btn[k].tile) { place(&btn[k], &r); look_tile(&r, btn[k].label, btn[k].second, down == k); } else look_bar(btn[k].i, btn[k].n, btn[k].label, down == k); }
@@ -60,10 +60,10 @@ BOOL ui_open(const WCHAR *cls) {
 BOOL ui_gone(void) { return gone; }
 void ui_stay(void) { gone = FALSE; window(L"I40AA_SETUP"); }
 void ui_pause(DWORD ms) { DWORD t = GetTickCount(); MSG m; do { while (PeekMessageW(&m, NULL, 0, 0, 1)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(20); } while (GetTickCount() - t < ms); }
-/* First page. 1 = install or update, 2 = remove, 0 = exit */
+/* First page. 1 = install or update, 2 = remove, 3 = save the log on the stick, 0 = exit */
 int ui_ask(BOOL installed) {
     clear(L"Android Auto", installed ? L"Android Auto is already on this radio" : L"Setup for the Hyundai i40"); credit = 1;
-    if (installed) { button(1, 0, 3, 1, L"Update", L"install again"); button(1, 1, 3, 2, L"Remove", L"back to stock"); button(1, 2, 3, 0, L"Exit", NULL); }
+    if (installed) { button(1, 0, 4, 1, L"Update", L"install again"); button(1, 1, 4, 2, L"Remove", L"back to stock"); button(1, 2, 4, 3, L"Save log", L"to USB stick"); button(1, 3, 4, 0, L"Exit", NULL); }
     else { button(1, 0, 2, 1, L"Install", NULL); button(1, 1, 2, 0, L"Exit", NULL); }
     return wait();
 }

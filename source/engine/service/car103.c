@@ -22,7 +22,7 @@ static void car_log_new(void){
  if(logh!=INVALID_HANDLE_VALUE){checkpoint();CloseHandle(logh);logh=INVALID_HANDLE_VALUE;}
  sibling(outpath,L"HyundaiAA-report.txt");sibling(prev,L"HyundaiAA-report-prev.txt");
  DeleteFileW(prev);MoveFileW(outpath,prev);
- logh=CreateFileW(outpath,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+ logh=CreateFileW(outpath,GENERIC_WRITE,FILE_SHARE_READ,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
  logok=logh!=INVALID_HANDLE_VALUE&&WriteFile(logh,&bom,2,&n,NULL);
  add(L"HyundaiAA car mode, folder " HY_FOLDER L"\r\n");checkpoint();
 }
@@ -60,6 +60,9 @@ static void car_player_release(void){
  hf(L"Player exit code: ",live_play_exit);field(L" ran ms: ",GetTickCount()-car_pl_t);field(L" access units fed: ",live->au_fed);
  field(L" dropped: ",live->au_dropped);field(L" longest feed gap ms: ",live->feed_gap_max);
  add(L" closed by (2 session over, 3 session silent, 4 feed failure, 5 corner held, 6 hidden): ");dec(live->closed_by);field(L", ms after our last sign: ",live->closed_ms);checkpoint();
+#ifdef MAPLOG
+ watch_end(live_play_exit);
+#endif
  live_fed+=live->au_fed;
  CloseHandle(live_pi.hThread);CloseHandle(live_pi.hProcess);UnmapViewOfFile(live);CloseHandle(live_map);
  live=NULL;live_map=NULL;live_started=0;car_pl=0;car_pl_t=GetTickCount();

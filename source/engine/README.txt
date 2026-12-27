@@ -28,6 +28,10 @@ service\  -> HyundaiDiag103.exe (build_service.py)
   - The answer to a picture is held back while the player is more than 3 pictures behind (400 ms at most), so that the phone skips
     pictures instead of the delay growing.
   - A key frame is asked for again if none came, or after a dropped picture.
+  - The radio's decoder refuses H.264 level 3.2 and higher. If the phone announces one, it is changed to 3.0 on the way to the player.
+  - Debug version (build_service.py <out.exe> -DMAPLOG, watch103.c): the player runs under a debugger, and every start of the map is
+    written to MAPLOG.TXT when it ends. It is in "release\Android Auto app\USB stick DEBUG". The normal version there does not have the
+    level change yet. The setup's button "Save log" copies the logs to the stick.
   - No writes to the memory card while connected. Shorter waits before a new connection. A goodbye is sent after errors too.
 service\HyundaiCapture103.c  -> HyundaiCapture103.dll, the USB driver (build_driver.py)
   - Besides the above: a phone that is already plugged in when the radio starts is taken too, and on any port of the controller.

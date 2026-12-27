@@ -1,7 +1,7 @@
 /* i40 Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
 /* Picture and touch between the session and the player. Included at the end of aa103.c. The player (HyundaiPlay103.exe
  * "live 1 car", unmodified) is fed through the shared ring of live103.h:
- *  - every picture goes in as soon as it is complete (codec config in front, SPS level 3.1 -> 3.0, start at the first IDR);
+ *  - every picture goes in as soon as it is complete (codec config in front, SPS level at most 3.0, start at the first IDR);
  *  - touches come back and go to the phone as InputEventIndication (channel 1). */
 static HANDLE live_map;static LIVE*live;static PROCESS_INFORMATION live_pi;
 static DWORD live_put_fail,live_au_in;
@@ -15,20 +15,28 @@ static void mul64(DWORD a,DWORD b,DWORD*lo,DWORD*hi){
  DWORD al=a&0xffff,ah=a>>16,bl=b&0xffff,bh=b>>16,ll=al*bl,lh=al*bh,hl=ah*bl,hh=ah*bh,mid;
  mid=(ll>>16)+(lh&0xffff)+(hl&0xffff);*lo=(ll&0xffff)|(mid<<16);*hi=hh+(lh>>16)+(hl>>16)+(mid>>16);
 }
-/* 1 = key frame. SPS level 3.1 -> 3.0 on the way (the radio's decoder freezes on 3.1). */
+/* 1 = key frame. An SPS level above 3.0 becomes 3.0 on the way: the radio's decoder freezes on 3.1 and refuses the first picture of
+ * everything higher, and it would set aside more memory than it has. The picture itself (800x480) fits into 3.0. */
 static DWORD live_scan(BYTE*p,DWORD n){
  DWORD i,t;
  for(i=0;i+3<n;i++){
   if(p[i]||p[i+1]||p[i+2]!=1)continue;
   t=p[i+3]&0x1f;
-  if(t==7&&i+6<n&&p[i+6]==31)p[i+6]=30;
+  if(t==7&&i+6<n&&p[i+6]>30)p[i+6]=30;
   if(t==5)return 1;
   if(t==1)return 0;
   i+=3;
  }
  return 0;
 }
-static void live_config(const BYTE*p,DWORD n){if(n<=sizeof(live_cfg)){mcopy(live_cfg,p,n);live_cfg_len=n;live_scan(live_cfg,n);}}
+#ifdef MAPLOG
+#include "watch103.c"
+#endif
+static void live_config(const BYTE*p,DWORD n){
+#ifdef MAPLOG
+ watch_config(p,n);
+#endif
+ if(n<=sizeof(live_cfg)){mcopy(live_cfg,p,n);live_cfg_len=n;live_scan(live_cfg,n);}}
 static DWORD live_waiting(void){return live?live->vw-live->vr:0;}        /* picture bytes the player has not taken yet */
 static DWORD live_behind(void){return live&&live_started?live->au_written-live->au_fed-live->au_fail:0;}   /* the same in pictures */
 /* live_put() of live103.h without its byte loop and without a copy in between. FALSE when the ring is full. */
@@ -50,7 +58,11 @@ static BOOL live_write(const BYTE*p,DWORD n,DWORD flags){
 static void live_au(BYTE*p,DWORD n){
  DWORD idr;
  if(!live||!n)return;
- live_au_in++;idr=live_scan(p,n);
+ live_au_in++;
+#ifdef MAPLOG
+ watch_picture(p,n);
+#endif
+ idr=live_scan(p,n);
  if(!live_idr_seen){if(!idr)return;live_idr_seen=1;}
  if(live_need_idr){if(!idr){live->au_dropped++;return;}live_need_idr=0;}
  if(live_cfg_len+n<=AA_MAX_AU&&live_write(p,n,idr))live_cfg_len=0;
@@ -68,7 +80,11 @@ static BOOL live_start(void){
  sibling(exe,L"HyundaiPlay103.exe");sibling(rep,L"HyundaiPlay103-report.txt");DeleteFileW(rep);
  cp(cmd,L"live 1 car");
  live_pi.hProcess=live_pi.hThread=NULL;
+#ifdef MAPLOG
+ live_started=watch_start(exe,cmd);
+#else
  live_started=CreateProcessW(exe,cmd,NULL,NULL,FALSE,0,NULL,NULL,NULL,&live_pi);
+#endif
  add(L"Player started: ");dec(live_started);field(L", ms ",GetTickCount()-aa_t0);if(!live_started)field(L"Player start error: ",GetLastError());
  checkpoint();return live_started;
 }

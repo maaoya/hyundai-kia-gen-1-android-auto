@@ -125,6 +125,46 @@ static BOOL remove_all(void) {
     if (ok) rline(L"Removed. The radio has only Hyundai's own files again.");
     return ok;
 }
+/* ---- "Save log" ----
+ * Copies the reports of the engine and the app from the radio into a new folder on the stick: AndroidAuto\LOGS\1, 2, 3 ... Also done
+ * before an update or a removal, so that the old ones are kept. Only our own two folders are read, and only their *.txt. */
+static BOOL copy_open(const WCHAR *a, const WCHAR *b) {                    /* also a file that the engine is still writing: CopyFileW refuses that */
+    static BYTE buf[16384]; DWORD n = 0, k = 0; BOOL ok = TRUE; HANDLE o, h = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ | 2, 0, OPEN_EXISTING, 0, 0);
+    if (h == INVALID_HANDLE_VALUE) return FALSE;
+    o = CreateFileW(b, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0); if (o == INVALID_HANDLE_VALUE) { CloseHandle(h); return FALSE; }
+    while ((ok = ReadFile(h, buf, sizeof buf, &n, 0)) != 0 && n) if (!(ok = WriteFile(o, buf, n, &k, 0) && k == n)) break;
+    ok = FlushFileBuffers(o) && ok; CloseHandle(o); CloseHandle(h); return ok;
+}
+static BOOL text_file(const WCHAR *n) { DWORD k = wlen(n); return k > 4 && n[k - 4] == L'.' && (n[k - 3] | 32) == L't' && (n[k - 2] | 32) == L'x' && (n[k - 1] | 32) == L't'; }
+static int logs_saved, logs_missed; static WCHAR logs_name[40];
+static BOOL save_logs(void) {
+    static const WCHAR *const from[] = {ENGINE_DIR, OWN}; WIN32_FIND_DATAW f; WCHAR dir[MAX_PATH], a[MAX_PATH], b[MAX_PATH], s[MAX_PATH + 80]; HANDLE h, list; DWORD i, n; BOOL ok;
+    logs_saved = logs_missed = 0; sibling(dir, L"LOGS"); CreateDirectoryW(dir, 0);
+    for (i = 1; i < 1000; i++) { wcpy(logs_name, L"LOGS\\"); wdec(logs_name + wlen(logs_name), i); sibling(dir, logs_name); if (!exists(dir)) break; }
+    if (!CreateDirectoryW(dir, 0)) { rline(L"The log folder could not be made on the stick"); return FALSE; }
+    join(b, dir, L"FILES.LOG", 0); list = CreateFileW(b, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0); if (list != INVALID_HANDLE_VALUE) WriteFile(list, L"\xFEFF", 2, &n, 0);
+    for (i = 0; i < 2; i++) {
+        a[0] = 0; wcat(a, from[i]); wcat(a, L"\\*"); h = FindFirstFileW(a, &f); if (h == INVALID_HANDLE_VALUE) continue;
+        do {
+            if (f.dwFileAttributes & 0x10) continue;
+            ok = FALSE; join(a, from[i], f.cFileName, 0); join(b, dir, f.cFileName, 0);
+            if (text_file(f.cFileName)) { ok = copy_open(a, b); if (ok) logs_saved++; else { logs_missed++; DeleteFileW(b); } }
+            s[0] = 0; wcat(s, a); wcat(s, L"  "); wdec(s + wlen(s), f.nFileSizeLow); wcat(s, !text_file(f.cFileName) ? L" bytes\r\n" : ok ? L" bytes, saved\r\n" : L" bytes, IN USE, not saved\r\n");
+            if (list != INVALID_HANDLE_VALUE) WriteFile(list, s, wlen(s) * 2, &n, 0);
+        } while (FindNextFileW(h, &f));
+        FindClose(h);
+    }
+    if (list != INVALID_HANDLE_VALUE) { FlushFileBuffers(list); CloseHandle(list); }
+    s[0] = 0; wcat(s, L"Log files saved on the stick: "); wdec(s + wlen(s), logs_saved); wcat(s, L", in use: "); wdec(s + wlen(s), logs_missed); wcat(s, L", folder "); wcat(s, logs_name); rline(s);
+    return logs_saved > 0;
+}
+static void show_logs(void) {
+    static WCHAR where[60]; const WCHAR *l[3]; int n = 0; BOOL ok; ui_work(L"Saving the log", KEEP_IN, L"Copying the log files...", 30); ok = save_logs(); ui_work(L"Saving the log", KEEP_IN, L"Copying the log files...", 100);
+    wcpy(where, L"AndroidAuto\\"); wcat(where, logs_name);
+    if (ok) { l[n++] = L"It is on the USB stick, in the folder"; l[n++] = where; l[n++] = L"You can remove the stick now."; }
+    else { l[n++] = L"No log on this radio, or the stick is full"; l[n++] = L"or cannot be written."; }
+    ui_end(ok ? L"Log saved!" : L"No log saved", NULL, l, n, FALSE, NULL, L"OK");
+}
 /* ---- restart ----
  * Windows CE's own restart call does nothing on this radio. But the radio has a safety timer: every 10 seconds the main program tells
  * the power controller "restart us if you hear nothing for 30 seconds" (command 0181, on COM1). So all stock programs are closed in order,
@@ -183,10 +223,11 @@ void Entry(void) {
     for (;;) {
         a = ui_ask(there);
         if (a == 0) { rline(L"Cancelled. Nothing was changed."); leave_setup(FALSE); end(0); return; }
+        if (a == 3) { show_logs(); if (ui_gone()) { rline(L"Closed."); leave_setup(FALSE); end(0); return; } continue; }
         if (a == 2 || there || ui_agree()) break;                          /* Cancel goes back to the first page */
     }
     if (a == 2) {
-        work_title = L"Removing"; share = 15; progress(L"Switching off Android Auto...", 10, 30); stop_app(); busy = engine_busy();
+        work_title = L"Removing"; share = 15; progress(L"Saving the log...", 3, 10); save_logs(); progress(L"Switching off Android Auto...", 10, 30); stop_app(); busy = engine_busy();
         if (busy) {                                                        /* the app's next start deletes the files that are in use now, and then itself */
             CreateDirectoryW(OWN, 0); progress(L"Deleting its files...", 40, 90);
             if (!is_app(src) || (!same_file(src, APP) && (!CopyFileW(src, APP, FALSE) || !same_file(src, APP))) || !put_note(REMOVE)) { bad(L"Not removed", L"The app could not be told to remove itself."); return; }
@@ -196,7 +237,7 @@ void Entry(void) {
         progress(L"Deleting its files...", 50, 90); if (!remove_all()) { bad(L"Not removed", 0); return; }
         good(L"Removed! The radio restarts..."); return;
     }
-    work_title = there ? L"Updating" : L"Installing"; progress(L"Checking the radio...", 3, 15);
+    work_title = there ? L"Updating" : L"Installing"; if (there) { progress(L"Saving the log...", 1, 3); save_logs(); } progress(L"Checking the radio...", 3, 15);
     if (!is_app(src)) { bad(L"Not installed", L"The folder AndroidAuto on the stick is missing or not complete. Nothing was changed."); return; }
     if (!right_radio()) { bad(L"Not installed", L"This radio's software is not the tested version. Nothing was changed."); return; }
     /* The app itself goes first and comes back last. If the power fails in between, nothing of ours starts, and Setup can be run again. */
