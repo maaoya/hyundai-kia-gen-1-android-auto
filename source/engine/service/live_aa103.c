@@ -4,7 +4,7 @@
  *  - every picture goes in as soon as it is complete (codec config in front, SPS level 3.1 -> 3.0, start at the first IDR);
  *  - touches come back and go to the phone as InputEventIndication (channel 1). */
 static HANDLE live_map;static LIVE*live;static PROCESS_INFORMATION live_pi;
-static DWORD live_idr_seen,live_need_idr,live_put_fail,live_au_in;
+static DWORD live_put_fail,live_au_in;
 static DWORD live_touch_fail,live_play_exit=0xffffffffUL,keys_sent;
 static BYTE live_cfg[1024];static DWORD live_cfg_len;
 

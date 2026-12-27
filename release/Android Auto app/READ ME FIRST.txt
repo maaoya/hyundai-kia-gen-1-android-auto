@@ -4,6 +4,8 @@ by: Claude and معاوية السامرائي
 What it is
   An extra Windows CE app for the radio. It runs beside Hyundai's software.
   The MAP button opens Google Maps from your phone.
+  Nothing has to be installed on the phone: the radio talks straight to the
+  phone's own Android Auto over the USB cable.
   Only the map: no phone calls, no messages, no music from Android Auto.
   Music and calls stay with the radio, over Bluetooth as before.
 
@@ -21,13 +23,11 @@ It is the public one of the open-source project aasdk, used by many
 Android Auto head unit projects. Google can block it at any time.
 
 
-1. PHONE (once)
-   - Install "Phone\PrzekaznikAA_0.7.apk" (shows up as "AA Relay").
-   - Android Auto settings: touch "Version" ten times, answer OK.
-   - Settings > Apps > Android Auto, and the same for AA Relay:
-     Battery > Unrestricted.
-   After every restart of the phone:
-   - Android Auto settings > menu (three dots) > Start head unit server.
+1. PHONE
+   - Nothing to install, nothing to set up. Android Auto and Google Maps
+     must be on the phone and up to date.
+   - The app "AA Relay" of older versions is not needed any more. You can
+     uninstall it.
 
 2. USB STICK
    - Use an empty stick, formatted as FAT32 (32 GB or less).
@@ -67,8 +67,8 @@ Android Auto head unit projects. Google can block it at any time.
      moment: hold EJECT, then press and turn the volume knob.
 
 6. USE
-   - Connect the unlocked phone with a data cable, press MAP.
-   - The first time, let the phone always open AA Relay.
+   - Unlock the phone, connect it with a data cable, press MAP.
+   - The first time, look at the phone and allow what Android Auto asks.
    - After that it connects by itself when the radio starts with the phone
      plugged in. If a start went wrong, it waits for the MAP button once.
    - MAP, NAV and INFO open Google Maps. RADIO, MEDIA, PHONE and SETUP open
@@ -91,6 +91,6 @@ Android Auto head unit projects. Google can block it at any time.
      version. The radio restarts by itself.
    - After "Remove" only Hyundai's own files are left on the radio.
 
-Pictures of every step: https://github.com/maaoya/hyundai-kia-gen1-android-auto
-Licence: GPL-3.0. The engine is a shortened version of
+Pictures of every step: https://github.com/maaoya/hyundai-kia-gen-1-android-auto
+Licence: GPL-3.0. The engine is a changed version of
 Hyundai-Gen15-AA-Mod 0.7.1 by kvonloraque (see NOTICE.txt).

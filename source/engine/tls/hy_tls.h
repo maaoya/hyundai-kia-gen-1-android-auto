@@ -17,4 +17,5 @@ T32 HYTLS_PeerFlags(void);
 int HYTLS_LastError(void);
 T32 HYTLS_Close(void);
 T32 HYTLS_SelfTest(void);
+const T32*HYTLS_Damage(void);
 #endif

@@ -1,6 +1,6 @@
 /* i40 Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
 /* Diag103: USB100 launcher (AOA handshake, accessory, VERSION, TLS) plus the encrypted
- * Android Auto session, H.264 capture to phone_video.haa and the Play103 run.
+ * Android Auto session.
  * Retain process until reset. */
 #include <windows.h>
 #include "../fastmem.h"
@@ -184,7 +184,7 @@ static BOOL bound_sample(DWORD reg,DWORD pin){
 #include "audio103.c"
 #include "car103.c"
 void WINAPI DiagEntry(void){
- DWORD len,i;
+ DWORD len;
  len=GetModuleFileNameW(NULL,path,MAX_PATH);
  if(!len||len>=MAX_PATH||!path_valid(path,len,L"HyundaiDiag103.exe")){MessageBoxW(NULL,L"Invalid path. Use Storage Card\\Hyundai147 only.",L"Diag103 USB EXPERIMENT",MB_OK);ExitProcess(0);return;}
  dirlen=len;while(dirlen&&path[dirlen-1]!=L'\\')dirlen--;

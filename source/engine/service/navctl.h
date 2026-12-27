@@ -18,7 +18,7 @@ typedef struct {
  volatile DWORD player;              /* service: 0 none, 1 running, 2 stopping */
  volatile DWORD audio_mode;          /* launcher: 0 = A (music on the Bluetooth output, voice over it), 1 = B (all as navigation voice) */
  volatile DWORD hint;                /* service: counter - "play" pressed while the radio plays another source */
- volatile DWORD clock_mode;          /* launcher: 1 = set the radio's clock from the phone (menu option, off unless the user turns it on) */
+ volatile DWORD clock_mode;          /* not used any more (was: the radio's clock from the relay app) */
  volatile DWORD video_30;            /* launcher: 1 = ask the phone for 30 pictures a second (usual), 0 = 60 (menu option) */
  volatile DWORD go_maps;             /* launcher: counter - MAP pressed: open the phone's map, full screen (i40 Maps variant) */
  DWORD reserved[16];

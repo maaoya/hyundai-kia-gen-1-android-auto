@@ -1,3 +1,5 @@
+/* i40 variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt.
+ * Direct link: the phone's own Android Auto is on the other end of the two bulk pipes, no app in between. */
 /* USB99: Diag88 client, AOA handshake (USB98) and an accessory client that
  * sends the Android Auto VERSION_REQUEST over bulk, all from queue-2 tasks. */
 #define N57_MODEL_ONLY 1
@@ -10,9 +12,7 @@
 HMODULE LoadKernelLibrary(const WCHAR*);
 /* Not in the CE5 SDK import library: resolved from coredll at CAP_Init. */
 typedef BOOL (*HY_COPY)(void*,const void*,DWORD);typedef DWORD (*HY_TID)(HANDLE);
-typedef void (*HY_CRF)(void*,DWORD,DWORD);static HY_CRF hy_crf;
-static volatile DWORD crf_mode,crf_checked,crf_stale,crf_late,crf_flushes,crf_stale_len,pool_mode;
-static DWORD dsum(const BYTE*p,DWORD n){DWORD s=0x12345UL,i;for(i=0;i<n;i++)s=((s<<5)|(s>>27))^p[i];return s;}
+typedef void*(*HY_PHYS)(DWORD,DWORD,DWORD,DWORD,DWORD*);
 static HY_COPY hy_copy;static HY_TID hy_tid;
 static BOOL hy_safe_copy(void*d,const void*s,DWORD n){return hy_copy&&hy_copy(d,s,n);}
 #define CeSafeCopyMemory hy_safe_copy
@@ -199,12 +199,13 @@ static DWORD find_registration(STATE*s,DWORD target,DWORD*out){
   p=row[4];
  }return 1;
 }
+static DWORD waiting_devices;
 static BOOL baseline(STATE*s){
  static const DWORD expected_ops[]={0xc09807f8,0xc09807d4,0xc09807ac,0xc0980788,0xc0980764,0xc0980380,0xc0980350,0xc098032c};
  DWORD head[4],row[8],p,i;
  if(!rd(s->r.list_address,head,16)){s->r.status=104;return FALSE;}
- /* Registrar would automatically reprobe all unmatched devices: do not trigger it. */
- if(head[2]){s->r.status=105;return FALSE;}
+ /* Devices nobody has taken (the phone was plugged in first): the registrar offers them to a new client at once, see reg_task. */
+ waiting_devices=head[2]!=0;
  p=head[0];
  for(i=0;i<8;i++){
   if(!rd(p,row,32)||row[0]!=expected_ops[i]||row[1]!=(i>=2)){s->r.status=106;return FALSE;}p=row[4];
@@ -292,10 +293,7 @@ typedef struct {
 static STEP98 s98[S98_STEPS];
 static const char *const s98_strings[6]={"Android","Android Auto","Android Auto","2.0.1",
  "https://www.android.com/auto/","HU-AAAAAA001"};
-static const char *const relay_strings[6]={"Hyundai i40","AA Relay","Android Auto przez przekaznik w telefonie","1",
- "https://example.invalid/hyundai-relay","HU-AAAAAA001"};
-static volatile DWORD relay_mode;
-static DWORD aoa_semA,aoa_semB,aoa_q2tid,aoa_ready;
+static DWORD aoa_semA,aoa_semB,aoa_q2tid,aoa_ready,s98_attach;     /* s98_attach: number of the connection the steps went to */
 static volatile LONG other_probes;
 static DWORD other_node,other_vid,other_pid,other_ifnum,other_class,other_tick;
 static BYTE other_device[20];
@@ -367,37 +365,40 @@ static void s98_prepare(STEP98*st,DWORD i){
  st->index=i;st->create_rc=st->enqueue_rc=st->guard_gate=st->guard_tid=st->check_rc=st->submit_rc=st->xfer=0;
  for(k=0;k<8;k++)st->setup[k]=0;for(k=0;k<sizeof(st->data);k++)st->data[k]=0;
  if(i==0){st->setup[0]=0xc0;st->setup[1]=0x33;n=2;st->data[0]=0xa5;st->data[1]=0x5a;}
- else if(i<=6){p=relay_mode?relay_strings[i-1]:s98_strings[i-1];while(p[n]){st->data[n]=(BYTE)p[n];n++;}n++;
+ else if(i<=6){p=s98_strings[i-1];while(p[n]){st->data[n]=(BYTE)p[n];n++;}n=(n+4)&~3UL;        /* zeros up to the next word: no part of a word at the end (see dma_open) */
   st->setup[0]=0x40;st->setup[1]=0x34;st->setup[4]=(BYTE)(i-1);}
  else{st->setup[0]=0x40;st->setup[1]=0x35;}
  st->setup[6]=(BYTE)n;st->length=n;
 }
-/* Previous step complete with status 0 and full length; step 0 must be AOA 1/2. */
+/* Previous step complete with status 0 and full length. The version number itself is not looked at: two bytes, so one of them may
+ * be wrong, and a phone without accessory mode refuses the request instead of answering it. */
 static BOOL s98_prev_ok(DWORD i){
- STEP98*p;DWORD v;
+ STEP98*p;
  if(!i)return TRUE;
  p=&s98[i-1];
- if(ILCX(&p->state,0,0)!=S98_DONE||p->usb_status||p->actual!=p->length)return FALSE;
- if(i==1){v=p->data[0]|((DWORD)p->data[1]<<8);if(v!=1&&v!=2)return FALSE;}
- return TRUE;
+ return ILCX(&p->state,0,0)==S98_DONE&&!p->usb_status&&p->actual==p->length;
+}
+/* The stack's work queue 2: its thread and the two semaphores it holds while a task runs. Read once. */
+static BOOL queue2_ready(STATE*s,DWORD*status){
+ CAP_AOA_REPORT*a=&s->r.aoa;DWORD flags;
+ if(aoa_ready)return TRUE;
+ *status=145;if(!hy_tid)return FALSE;
+ *status=143;if(!rd(0xc0980bd4UL,&aoa_semA,4)||!rd(0xc0980bd0UL,&aoa_semB,4)||!rd(0xc0980bc8UL,&a->q2thread,4)||!rd(0xc0980bccUL,&flags,4))return FALSE;
+ a->semA=aoa_semA;a->semB=aoa_semB;a->q2flags=flags&255;
+ if(aoa_semA!=s->r.semaphore||!aoa_semB||aoa_semA==aoa_semB||!a->q2thread||(a->q2flags&0xE)!=6)return FALSE;
+ *status=145;aoa_q2tid=hy_tid((HANDLE)a->q2thread);a->q2tid=aoa_q2tid;a->start_tid=hy_tid(GetCurrentThread());
+ if(!aoa_q2tid||aoa_q2tid==a->start_tid)return FALSE;
+ aoa_ready=1;return TRUE;
 }
 static void s98_request(STATE*s,DWORD i){
- CAP_AOA_REPORT*a=&s->r.aoa;STEP98*st;N51_Input in;N50_View view;P77_Report pre;DWORD flags;void*task=0;
+ CAP_AOA_REPORT*a=&s->r.aoa;STEP98*st;N51_Input in;N50_View view;P77_Report pre;void*task=0;
  a->last_request=i;a->request_status=150;
  if(i>=S98_STEPS)return;
  a->request_status=152;if(i!=a->next_step)return;
  a->request_status=153;if(!s98_prev_ok(i))return;
  a->request_status=141;
  if(stack_poisoned||!s->r.registration||!s->r.armed||session_halted||model_is_revoked()||model_is_faulted())return;
- if(!aoa_ready){
-  if(!hy_tid){a->request_status=145;return;}
-  if(!rd(0xc0980bd4UL,&aoa_semA,4)||!rd(0xc0980bd0UL,&aoa_semB,4)||!rd(0xc0980bc8UL,&a->q2thread,4)||!rd(0xc0980bccUL,&flags,4)){a->request_status=143;return;}
-  a->semA=aoa_semA;a->semB=aoa_semB;a->q2flags=flags&255;
-  if(aoa_semA!=s->r.semaphore||!aoa_semB||aoa_semA==aoa_semB||!a->q2thread||(a->q2flags&0xE)!=6){a->request_status=143;return;}
-  aoa_q2tid=hy_tid((HANDLE)a->q2thread);a->q2tid=aoa_q2tid;a->start_tid=hy_tid(GetCurrentThread());
-  if(!aoa_q2tid||aoa_q2tid==a->start_tid){a->request_status=145;return;}
-  aoa_ready=1;
- }
+ if(!queue2_ready(s,&a->request_status))return;
  if(!lock_stack(s,146)){a->request_status=146;return;}
  if(model_enter()){
   s98_input(&in);
@@ -412,7 +413,7 @@ static void s98_request(STATE*s,DWORD i){
    else{
     st->enqueue_rc=((TASK_ENQUEUE)0xc0948ec4UL)(task,0,s98_task,st);
     if(st->enqueue_rc){ILCX(&st->state,S98_IDLE,S98_QUEUED);((TASK_FREE)0xc0949818UL)(task);a->request_status=144;}
-    else{a->next_step=i+1;a->request_status=140;}
+    else{if(!i)s98_attach=model_lifecycle.attaches;a->next_step=i+1;a->request_status=140;}
    }
   }
   model_leave();
@@ -449,20 +450,56 @@ static DWORD acc_probe_calls,acc_probe_match,acc_last_reason,acc_ep_in,acc_ep_ou
 static DWORD acc_request_status,acc_guard_gate,acc_guard_tid,acc_guard_a,acc_guard_b;
 static DWORD acc_open_in_rc,acc_open_out_rc,acc_pipe_in,acc_pipe_out,acc_closed,acc_requested;
 static BYTE acc_ifdesc[12],acc_epdesc[16];
-typedef struct {volatile LONG state;DWORD xfer,submit,status,actual,length,seq,cb_sum,xi,xp[4];DWORD wrapper[3];BYTE*buf;void*task;BYTE data[16384];} ACC_XFER;
+#define ACC_IN_MAX 16384UL
+#define ACC_OUT_MAX 4096UL
+typedef struct {volatile LONG state;DWORD xfer,submit,status,actual,length,seq;DWORD wrapper[3];BYTE*buf;void*task;BYTE data[ACC_IN_MAX] __attribute__((aligned(8)));} ACC_XFER;
 static volatile LONG acc_tasks_made,acc_tasks_freed;
-static __declspec(align(4096)) BYTE acc_in_page[4096];static __declspec(align(4096)) BYTE acc_out_page[4096];
-static volatile DWORD page_mode,cross_in,cross_out,endal_mode,endal_shifted,endal_noroom;
+/* ---- Where the damaged bytes came from, and what is done about it ----
+ * USBware's EHCI part accepts a buffer only with its physical address (wrapper word 1; bus flags at +2c = 6). A buffer given by
+ * its virtual address alone (word 0), as this driver used to do, is not used at all: E3C0 takes uncached memory of its own and
+ * copies the data there with memcpy, E2C0 copies back at the end. That memcpy finishes a length that is no multiple of four with
+ * single byte loads and stores on uncached memory, nothing waits for the write buffer afterwards (564C and 5654 are empty), and
+ * the byte that arrived wrong was always the first of those single bytes. Flushing or moving our own buffer could not help: it
+ * was never the one the controller worked with.
+ * Now the controller gets our own uncached memory with both addresses (wrapper type 3): no hidden copy, one copy less.
+ *  - It is written and read in whole 32-bit words only, followed by SYNC, and compared once more before it counts.
+ *  - The service keeps every transfer to the phone a multiple of four bytes long, so the controller never has a part of a word
+ *    to send. What the phone sends may have any length: the buffer is cleared before every read, and the service copes with a
+ *    wrong last byte (tls/damage.c). */
+static BYTE*dma_in,*dma_out;static DWORD dma_in_pa,dma_out_pa;
+static DWORD dma_in_used=ACC_IN_MAX;                           /* how much of dma_in the last read may have touched */
+static volatile DWORD direct_mode=1,io_in,io_out,io_in_again,io_out_again,io_in_odd;
+static DWORD in_copy[ACC_IN_MAX/4],out_copy[ACC_OUT_MAX/4];
+static void bus_sync(void){__asm__ __volatile__(".set push\n.set mips2\nsync\n.set pop":::"memory");}
+static void dma_open(HMODULE core){
+ HY_PHYS f=(HY_PHYS)GetProcAddressW(core,L"AllocPhysMem");
+ if(!f||dma_in)return;
+ dma_in=(BYTE*)f(ACC_IN_MAX,0x204,4095,0,&dma_in_pa);dma_out=(BYTE*)f(ACC_OUT_MAX,0x204,4095,0,&dma_out_pa);   /* PAGE_READWRITE|PAGE_NOCACHE */
+ if(!dma_in||!dma_out||!dma_in_pa||!dma_out_pa)direct_mode=0;
+}
+static void words_clear(BYTE*d,DWORD n){volatile DWORD*q=(volatile DWORD*)d;DWORD k;for(k=0;k<n/4;k+=4){q[k]=0;q[k+1]=0;q[k+2]=0;q[k+3]=0;}bus_sync();}
+/* p is out_copy: cleared behind the data up to the next word */
+static void words_out(BYTE*d,const DWORD*p,DWORD n){
+ volatile DWORD*q=(volatile DWORD*)d;DWORD k,w=(n+3)/4,t,bad;
+ for(k=0;k<w;k++)q[k]=p[k];
+ for(t=0;t<4;t++){bus_sync();bad=0;for(k=0;k<w;k++)if(q[k]!=p[k]){q[k]=p[k];bad++;}if(!bad)break;io_out_again+=bad;}
+ bus_sync();
+}
+static void words_in(DWORD*p,const BYTE*s,DWORD n){
+ const volatile DWORD*q=(const volatile DWORD*)s;DWORD k,w=(n+3)/4,a,b;
+ bus_sync();
+ for(k=0;k+4<=w;k+=4){a=q[k];b=q[k+1];p[k]=a;p[k+1]=b;a=q[k+2];b=q[k+3];p[k+2]=a;p[k+3]=b;}
+ for(;k<w;k++)p[k]=q[k];
+ for(k=0;k<w;k++)if(q[k]!=p[k]){do{a=q[k];b=q[k];}while(a!=b);p[k]=a;io_in_again++;}
+}
 static ACC_XFER acc_in,acc_out;
-/* AA control channel, plain single frame: VERSION_REQUEST v1.1 (aasdk). */
-static const BYTE aa_version_request[10]={0x00,0x03,0x00,0x06,0x00,0x01,0x00,0x01,0x00,0x01};
 static BOOL acc_enter(void){return ILCX(&acc_gate,1,0)==0;}
 static void acc_leave(void){ILCX(&acc_gate,0,1);}
 /* Read-only match of the AOA interface: 18D1:2D00/2D01, IF0, FF/FF/00, two bulk endpoints. */
 static DWORD acc_match(DWORD node,DWORD*usb,DWORD*iface,DWORD*in,DWORD*out,DWORD*mi,DWORD*mo){
  DWORD raw[17],iv[12],ifp,ent[4],i,dir;BYTE d[9],e[7];
  acc_last_reason=1;if(!rd(node,raw,sizeof(raw))||raw[0]||raw[6]!=1||!raw[9]||(raw[9]&3)||!rd(raw[9],iv,sizeof(iv)))return 0;
- acc_last_reason=2;if(iv[0]!=2||iv[1]!=1||iv[2]!=0||iv[3]!=0x18d1||(iv[4]!=0x2d00&&iv[4]!=0x2d01))return 0;
+ acc_last_reason=2;if(!iv[0]||iv[0]>15||iv[1]!=1||iv[2]!=0||iv[3]!=0x18d1||(iv[4]!=0x2d00&&iv[4]!=0x2d01))return 0;
  acc_last_reason=3;if(!iv[6]||(iv[6]&3)||!iv[7]||(iv[7]&3)||!rd(iv[7]+8,&ifp,4)||!ifp||!rd(ifp,d,9))return 0;
  if(d[0]!=9||d[1]!=4||d[2]!=0||d[3]!=0||d[4]!=2||d[5]!=0xff||d[6]!=0xff||d[7]!=0)return 0;
  acc_last_reason=4;if(!rd(iv[7]+20,&ent[0],4)||!ent[0]||(ent[0]&3)||!rd(ent[0],ent,16))return 0;
@@ -523,7 +560,7 @@ static void acc_callback(DWORD x,DWORD ctx,DWORD status){
  if(now!=S98_RUNNING&&now!=S98_SUBMITTED)return;
  if(x!=t->xfer||W98(x+4)!=ctx||W98(x+0xc)!=(DWORD)t->wrapper||W98(x+0x10)!=t->length||W98(x+0x20)!=status||
     *(const volatile BYTE*)(x+0x28)!=1||W98(x+0x14)>t->length||W98((DWORD)t->wrapper)!=(DWORD)t->buf){ILCX(&t->state,S98_BAD_CALLBACK,now);return;}
- t->status=status;t->actual=W98(x+0x14);t->cb_sum=relay_mode?0:dsum(t->buf,t->actual<=sizeof(t->data)?t->actual:0);ILCX(&t->state,S98_DONE,now);
+ t->status=status;t->actual=W98(x+0x14);ILCX(&t->state,S98_DONE,now);
 }
 /* Registrar row of our accessory client still names exactly our node. */
 static BOOL acc_registered(void){
@@ -533,23 +570,19 @@ static BOOL acc_registered(void){
 /* One X per direction, reused: re-prepared only inside a queue-2 task, i.e.
  * under A, after F878 (which runs under A) has finished with it. */
 static void acc_submit(ACC_XFER*t,DWORD pipe,DWORD len,DWORD flags){
- DWORD x,rc,slot=t->xi&3;
- if(pool_mode){x=t->xp[slot]?t->xp[slot]:((NATIVE_ALLOC)0xc094e780UL)(acc_usb);if(x){t->xp[slot]=x;t->xi++;}}
- else x=t->xfer?t->xfer:((NATIVE_ALLOC)0xc094e780UL)(acc_usb);
+ DWORD x,rc;BOOL in=t==&acc_in;
+ x=t->xfer?t->xfer:((NATIVE_ALLOC)0xc094e780UL)(acc_usb);
  if(!x){ILCX(&t->state,S98_ALLOC_FAIL,S98_QUEUED);return;}
- t->seq++;
- if(t==&acc_in){t->buf=page_mode?acc_in_page:t->data;if(page_mode&&len>4096)len=4096;}
- else if(!t->buf)t->buf=t->data;
- if(t!=&acc_in&&((DWORD)t->buf&4095)+len>4096)cross_out++;
- t->xfer=x;t->length=len;t->wrapper[0]=(DWORD)t->buf;
- if(crf_mode&&hy_crf){hy_crf(t->buf,len,1);crf_flushes++;}   /* v8: write back + invalidate before the controller uses it */
+ t->seq++;t->xfer=x;t->length=len;
+ if(in){t->buf=direct_mode?dma_in:t->data;if(direct_mode){words_clear(dma_in,(dma_in_used+31)&~31UL);dma_in_used=ACC_IN_MAX;}}
+ t->wrapper[0]=(DWORD)t->buf;t->wrapper[1]=t->buf==dma_in?dma_in_pa:t->buf==dma_out?dma_out_pa:0;t->wrapper[2]=0;
  ILCX(&t->state,S98_RUNNING,S98_QUEUED);
  ((NATIVE_BULK)0xc094e92cUL)(x,pipe,(DWORD)t,(DWORD)t->wrapper,len,flags,0,acc_callback);
  rc=((NATIVE_SUBMIT)0xc094f0f8UL)(x);t->submit=rc;
  ILCX(&t->state,(rc==0||rc==2)?S98_SUBMITTED:S98_SUBMIT_FAIL,S98_RUNNING);
 }
 static void acc_task(void*ctx){
- DWORD a,b,tid,k;
+ DWORD a,b,tid;
  if(ctx!=(void*)&acc_in)return;
  tid=hy_tid?hy_tid(GetCurrentThread()):0;acc_guard_tid=tid;
  a=WaitForSingleObject((HANDLE)aoa_semA,0);if(a==WAIT_OBJECT_0)ReleaseSemaphore((HANDLE)aoa_semA,1,NULL);
@@ -563,15 +596,9 @@ static void acc_task(void*ctx){
  if(acc_open_in_rc){acc_pipe_in=0;ILCX(&acc_in.state,S98_CHECK_FAIL,S98_QUEUED);acc_leave();return;}
  acc_open_out_rc=((NATIVE_OPEN)0xc094ef48UL)(acc_iface,acc_ep_out,1,&acc_pipe_out);
  if(acc_open_out_rc){acc_pipe_out=0;ILCX(&acc_in.state,S98_CHECK_FAIL,S98_QUEUED);acc_leave();return;}
- /* Read first (short reply accepted: flags 4), then the 10-byte request. */
- acc_submit(&acc_in,acc_pipe_in,relay_mode?sizeof(acc_in.data):512,4);
- if(ILCX(&acc_in.state,0,0)==S98_SUBMITTED||ILCX(&acc_in.state,0,0)==S98_DONE){
-  acc_out.buf=acc_out.data;
-  if(relay_mode)ILCX(&acc_out.state,S98_DONE,S98_IDLE);   /* v12: nothing sent here, CAP_SEND may start */
-  else{for(k=0;k<sizeof(aa_version_request);k++)acc_out.data[k]=aa_version_request[k];
-  ILCX(&acc_out.state,S98_QUEUED,S98_IDLE);
-  acc_submit(&acc_out,acc_pipe_out,sizeof(aa_version_request),0);}
- }
+ /* Read first (short reply accepted: flags 4). Nothing is sent here: the service starts the conversation with CAP_SEND. */
+ acc_submit(&acc_in,acc_pipe_in,ACC_IN_MAX,4);
+ if(ILCX(&acc_in.state,0,0)==S98_SUBMITTED||ILCX(&acc_in.state,0,0)==S98_DONE)ILCX(&acc_out.state,S98_DONE,S98_IDLE);
  acc_leave();
 }
 static void acc_request(STATE*s){
@@ -626,7 +653,7 @@ static void acc_recv_task(void*ctx){
  void*tk;
  if(ctx!=(void*)&acc_in)return;
  tk=acc_in.task;acc_in.task=0;
- if(ILCX(&acc_in.state,0,0)==S98_QUEUED&&acc_guard_ok(&acc_in)){acc_submit(&acc_in,acc_pipe_in,sizeof(acc_in.data),4);acc_leave();}
+ if(ILCX(&acc_in.state,0,0)==S98_QUEUED&&acc_guard_ok(&acc_in)){acc_submit(&acc_in,acc_pipe_in,ACC_IN_MAX,4);acc_leave();}
  if(tk){((TASK_FREE)0xc0949818UL)(tk);InterlockedIncrement(&acc_tasks_freed);}
 }
 /* Caller holds A. */
@@ -637,57 +664,98 @@ static DWORD acc_enqueue(ACC_XFER*t,void (*fn)(void*)){
  if(((TASK_ENQUEUE)0xc0948ec4UL)(task,0,fn,t)){t->task=0;((TASK_FREE)0xc0949818UL)(task);InterlockedIncrement(&acc_tasks_freed);return 164;}
  return 140;
 }
-/* USB103 v8, CAP_CACHE: data integrity of the accessory bulk buffers (radio v7:
- * TLS records arrive whole and in order, yet some fail the GCM tag -> payload
- * corrupted between the USB controller and our copy). The MIPS caches are not
- * DMA coherent. Mode 1: before each submit the buffer is written back and
- * invalidated (CacheRangeFlush, CACHE_SYNC_DISCARD), and before the IN copy
- * again, so the CPU reads memory, not stale cache lines. Every completed IN
- * is checksummed in the completion callback and again before the copy (late
- * writes) and, in mode 1, after the invalidate (stale cache). Input: DWORD mode
- * (0/1, sets and clears counters; 0xFFFFFFFF = query). Output 7 DWORDs:
- * available, mode, checked, stale, late, flushes, last stale length. */
+/* ---- CAP_KICK: make the phone connect anew ----
+ * After a session has ended the phone stays in accessory mode but no longer listens. It leaves that mode when its USB has been
+ * disconnected for a second. So the port is reset once, with the function the radio's own hub code uses for its ports (30CE4,
+ * port feature 4) and in the same place (queue 2, A and B held), and then left alone: to the phone this is a pulled cable. It
+ * comes back as a normal phone, USBware sees the change by itself, and the usual start follows.
+ * Only for a device in accessory mode: ours (bound), or one left over from before (other_node). */
+static const ROM_HASH kick_code[]={{0x30ce4,112,0x9d69512eUL,0x9a77d377UL},{0xfa60,40,0x041ae31bUL,0x2b052392UL},{0xf200,684,0x35f21749UL,0xbffe9a1eUL},{0x37694,968,0x3eda04c4UL,0x11b5f57eUL}};
+typedef DWORD (*NATIVE_PORT)(DWORD,DWORD,DWORD);
+static ACC_XFER acc_kick;static DWORD kick_usb,kick_rc,kick_port,kicks,kick_ok;
+static DWORD kick_find(void){
+ DWORD raw[10],iv[12],port[5];BYTE depth;
+ if(acc_state==ACC_BOUND)kick_usb=acc_usb;
+ else{
+  if(!other_node||other_vid!=0x18d1||other_pid<0x2d00||other_pid>0x2d05)return 1;
+  if(!rd(other_node,raw,40)||raw[6]!=1||!raw[9]||(raw[9]&3)||!rd(raw[9],iv,48)||iv[3]!=0x18d1||iv[4]!=other_pid||!iv[6]||(iv[6]&3))return 2;
+  kick_usb=iv[6];
+ }
+ if(!rd(kick_usb+0x14,&raw[0],4)||!raw[0]||(raw[0]&3)||!rd(raw[0],port,20))return 3;      /* the port the device is on: +6 number, +8 device, +c hub */
+ kick_port=(port[1]>>16)&255;
+ if(port[2]!=kick_usb||!port[3]||(port[3]&3)||!kick_port||kick_port>15)return 4;
+ if(!rd(port[3]+0xa,&depth,1)||depth||!rd(port[3]+0x60,&raw[1],4)||!raw[1])return 5;       /* the hub is the controller itself */
+ kick_usb=port[3];return 0;
+}
+static void kick_task(void*ctx){
+ void*tk;DWORD a,b,tid,e;
+ if(ctx!=(void*)&acc_kick)return;
+ tk=acc_kick.task;acc_kick.task=0;
+ tid=hy_tid?hy_tid(GetCurrentThread()):0;
+ a=WaitForSingleObject((HANDLE)aoa_semA,0);if(a==WAIT_OBJECT_0)ReleaseSemaphore((HANDLE)aoa_semA,1,NULL);
+ b=WaitForSingleObject((HANDLE)aoa_semB,0);if(b==WAIT_OBJECT_0)ReleaseSemaphore((HANDLE)aoa_semB,1,NULL);
+ if(tid&&tid==aoa_q2tid&&a==WAIT_TIMEOUT&&b==WAIT_TIMEOUT&&!stack_poisoned&&acc_enter()){
+  e=kick_find();acc_leave();
+  kick_rc=e?0x100+e:((NATIVE_PORT)0xc0970ce4UL)(kick_usb,kick_port,4);
+ }else kick_rc=0x110;
+ ILCX(&acc_kick.state,S98_DONE,S98_QUEUED);
+ if(tk){((TASK_FREE)0xc0949818UL)(tk);InterlockedIncrement(&acc_tasks_freed);}
+}
+/* CAP_CACHE: input DWORD 0 = USBware's own buffer (as before), 1 = direct, FFFFFFFF = only ask; clears the counters.
+ * Output: direct buffers there, mode, reads, writes, words read twice, words written twice, reads that ended inside a word,
+ * port resets, result of the last one, its port, buffer addresses, tasks made and freed. */
 static DWORD cache_io(DWORD ctx,void*input,DWORD inbytes,void*output,DWORD outbytes,DWORD*returned){
  DWORD m=0,o[16],n=sizeof(o);
  if(ctx!=CAP_MAGIC||!input||inbytes!=4||!output||outbytes<sizeof(o)||!returned||!CeSafeCopyMemory(&m,input,4)){SetLastError(87);return FALSE;}
- if(m!=0xffffffffUL){crf_mode=m&1;pool_mode=(m>>1)&1;page_mode=(m>>2)&1;endal_mode=(m>>3)&1;relay_mode=(m>>4)&1;endal_shifted=endal_noroom=0;cross_in=cross_out=0;crf_checked=crf_stale=crf_late=crf_flushes=crf_stale_len=0;}
- o[0]=hy_crf!=0;o[1]=crf_mode|(pool_mode<<1)|(page_mode<<2)|(endal_mode<<3)|(relay_mode<<4);o[2]=crf_checked;o[3]=crf_stale;o[4]=crf_late;o[5]=crf_flushes;o[6]=crf_stale_len;o[7]=(DWORD)acc_in.data;o[8]=(DWORD)acc_out.data;o[9]=(DWORD)acc_in_page;o[10]=cross_in;o[11]=cross_out;o[12]=endal_shifted;o[13]=endal_noroom;o[14]=(DWORD)acc_tasks_made;o[15]=(DWORD)acc_tasks_freed;
+ if(m!=0xffffffffUL){direct_mode=(m&1)&&dma_in&&dma_out;io_in=io_out=io_in_again=io_out_again=io_in_odd=0;}
+ o[0]=dma_in&&dma_out;o[1]=direct_mode;o[2]=io_in;o[3]=io_out;o[4]=io_in_again;o[5]=io_out_again;o[6]=io_in_odd;o[7]=kicks;o[8]=kick_rc;o[9]=kick_port;
+ o[10]=(DWORD)dma_in;o[11]=dma_in_pa;o[12]=(DWORD)dma_out;o[13]=dma_out_pa;o[14]=(DWORD)acc_tasks_made;o[15]=(DWORD)acc_tasks_freed;
  if(!CeSafeCopyMemory(output,o,sizeof(o)))return FALSE;
  return CeSafeCopyMemory(returned,&n,4);
 }
 static BOOL acc_io(DWORD ctx,DWORD code,void*input,DWORD inbytes,void*output,DWORD outbytes,DWORD*returned){
- static BYTE staging[4096];ACC_IO_HEAD h;STATE*s;DWORD n=0,copy=0;BOOL ok=TRUE;ACC_XFER*t;LONG st;
+ ACC_IO_HEAD h;STATE*s;DWORD n=0,copy=0,i;BOOL ok=TRUE,same;ACC_XFER*t;LONG st;
  h.magic=ACC_IO_MAGIC;h.result=150;h.state=h.status=h.actual=h.seq=0;
  if(ctx!=CAP_MAGIC||!output||outbytes<sizeof(h)||!returned){SetLastError(87);return FALSE;}
- if(code==CAP_SEND&&(!input||!inbytes||inbytes>sizeof(staging)||!CeSafeCopyMemory(staging,input,inbytes))){SetLastError(87);return FALSE;}
- if(code==CAP_RECV&&(inbytes||outbytes<sizeof(h)+sizeof(acc_in.data))){SetLastError(87);return FALSE;}
+ if(code==CAP_SEND&&(!input||!inbytes||inbytes>ACC_OUT_MAX)){SetLastError(87);return FALSE;}
+ if(code==CAP_RECV&&(inbytes||outbytes<sizeof(h)+ACC_IN_MAX)){SetLastError(87);return FALSE;}
  if(ILCX(&control,1,0)){SetLastError(170);return FALSE;}
+ if(code==CAP_SEND){out_copy[(inbytes-1)/4]=0;if(!CeSafeCopyMemory(out_copy,input,inbytes)){ILCX(&control,0,1);SetLastError(87);return FALSE;}}
  s=state;t=code==CAP_SEND?&acc_out:&acc_in;
  if(s&&!stack_poisoned&&s->r.registration&&s->r.semaphore&&aoa_ready&&lock_stack(s,165)){
   h.result=161;
-  if(acc_enter()){
-   st=ILCX(&t->state,0,0);h.state=st;h.status=t->status;h.actual=t->actual;h.seq=t->seq;
-   if(acc_state==ACC_BOUND&&acc_pipe_in&&acc_pipe_out&&!acc_active&&acc_registered()){
-    if(code==CAP_SEND){
-     if(st!=S98_DONE)h.result=166;
-     else{t->buf=page_mode?acc_out_page:t->data;
-      if(endal_mode&&(inbytes&3)){if(page_mode&&inbytes+3>4096)endal_noroom++;else{t->buf+=(4-(inbytes&3))&3;endal_shifted++;}}
-      for(n=0;n<inbytes;n++)t->buf[n]=staging[n];acc_out_len=inbytes;ILCX(&t->state,S98_QUEUED,S98_DONE);
-      h.result=acc_enqueue(t,acc_send_task);if(h.result!=140)ILCX(&t->state,S98_DONE,S98_QUEUED);}
-    }else if(st==S98_DONE){
-     copy=t->actual<=sizeof(t->data)?t->actual:0;
-     if(copy&&relay_mode){crf_checked++;if(((DWORD)t->buf&4095)+copy>4096)cross_in++;if(crf_mode&&hy_crf){hy_crf(t->buf,copy,1);crf_flushes++;}}
-     else if(copy){DWORD s0=dsum(t->buf,copy);if(((DWORD)t->buf&4095)+copy>4096)cross_in++;crf_checked++;if(s0!=t->cb_sum)crf_late++;
-      if(crf_mode&&hy_crf){hy_crf(t->buf,copy,1);crf_flushes++;if(dsum(t->buf,copy)!=s0){crf_stale++;crf_stale_len=copy;}}}
-     /* Copy before re-arming: the next read reuses this buffer. */
-     ok=CeSafeCopyMemory((BYTE*)output+sizeof(h),t->buf?t->buf:t->data,copy);
-     ILCX(&t->state,S98_QUEUED,S98_DONE);h.result=acc_enqueue(t,acc_recv_task);if(h.result!=140)ILCX(&t->state,S98_DONE,S98_QUEUED);
-    }else h.result=167;
-   }else if(code==CAP_RECV&&st==S98_DONE&&t->seq&&acc_state!=ACC_BOUND){
-    /* Detached: hand out the final read once (aborted reads report 0x13). */
-    copy=t->actual<=sizeof(t->data)?t->actual:0;ok=CeSafeCopyMemory((BYTE*)output+sizeof(h),t->buf?t->buf:t->data,copy);
-    ILCX(&t->state,S98_IDLE,S98_DONE);h.result=168;
+  if(code==CAP_KICK){
+   h.result=169;
+   if(!kick_ok){BOOL good;kick_ok=1;for(i=0;i<sizeof(kick_code)/sizeof(kick_code[0]);i++)if(!rom_hash(0xc0940000UL,&kick_code[i],&good)||!good)kick_ok=2;}
+   st=ILCX(&acc_kick.state,0,0);h.status=kick_rc;
+   if(kick_ok==1&&st!=S98_QUEUED&&(acc_state==ACC_BOUND||(other_vid==0x18d1&&other_node))){
+    ILCX(&acc_kick.state,S98_QUEUED,st);kicks++;kick_rc=0xffffffffUL;
+    h.result=acc_enqueue(&acc_kick,kick_task);if(h.result!=140)ILCX(&acc_kick.state,S98_IDLE,S98_QUEUED);
    }
+  }else if(acc_enter()){
+   st=ILCX(&t->state,0,0);h.state=st;h.status=t->status;h.actual=t->actual;h.seq=t->seq;
+   same=acc_state==ACC_BOUND&&acc_pipe_in&&acc_pipe_out&&!acc_active&&acc_registered();
+   if(same&&code==CAP_SEND){
+    if(st!=S98_DONE)h.result=166;
+    else if(t->status)h.result=163;                      /* the last one failed: nothing more may follow on this pipe */
+    else{
+     t->buf=direct_mode?dma_out:t->data;io_out++;
+     if(direct_mode)words_out(dma_out,out_copy,inbytes);else for(i=0;i<(inbytes+3)/4;i++)((DWORD*)t->data)[i]=out_copy[i];
+     acc_out_len=inbytes;ILCX(&t->state,S98_QUEUED,S98_DONE);
+     h.result=acc_enqueue(t,acc_send_task);if(h.result!=140)ILCX(&t->state,S98_DONE,S98_QUEUED);
+    }
+   }else if((same&&code==CAP_RECV&&st==S98_DONE)||(!same&&code==CAP_RECV&&st==S98_DONE&&t->seq&&acc_state!=ACC_BOUND)){
+    copy=t->buf&&t->actual<=ACC_IN_MAX?t->actual:0;
+    if(same&&t->status)copy=0;
+    if(copy){
+     io_in++;if(copy&3)io_in_odd++;
+     if(t->buf==dma_in){words_in(in_copy,dma_in,copy);dma_in_used=copy;}
+     ok=CeSafeCopyMemory((BYTE*)output+sizeof(h),t->buf==dma_in?(BYTE*)in_copy:t->data,copy);
+    }
+    if(!same){ILCX(&t->state,S98_IDLE,S98_DONE);h.result=168;}      /* detached: hand out the final read once (aborted reads report 0x13) */
+    else if(t->status)h.result=162;                                 /* read failed while the phone is still bound: do not go on reading */
+    else{ILCX(&t->state,S98_QUEUED,S98_DONE);h.result=acc_enqueue(t,acc_recv_task);if(h.result!=140)ILCX(&t->state,S98_DONE,S98_QUEUED);}
+   }else if(same)h.result=167;
    acc_leave();
   }
   unlock_stack(s);
@@ -708,13 +776,13 @@ static void acc_sample(STATE*s){
  r->open_in_rc=acc_open_in_rc;r->open_out_rc=acc_open_out_rc;r->pipe_in=acc_pipe_in;r->pipe_out=acc_pipe_out;
  r->xin=acc_in.xfer;r->xout=acc_out.xfer;r->in_state=(DWORD)acc_in.state;r->in_submit=acc_in.submit;r->in_status=acc_in.status;r->in_actual=acc_in.actual;
  r->out_state=(DWORD)acc_out.state;r->out_submit=acc_out.submit;r->out_status=acc_out.status;r->out_actual=acc_out.actual;r->closed=acc_closed;
- for(k=0;k<12;k++)r->ifdesc[k]=acc_ifdesc[k];for(k=0;k<16;k++)r->epdesc[k]=acc_epdesc[k];for(k=0;k<64;k++)r->reply[k]=(acc_in.buf?acc_in.buf:acc_in.data)[k];
+ for(k=0;k<12;k++)r->ifdesc[k]=acc_ifdesc[k];for(k=0;k<16;k++)r->epdesc[k]=acc_epdesc[k];for(k=0;k<64;k++)r->reply[k]=((BYTE*)in_copy)[k];
  unlock_stack(s);
 }
 /* USB103 v3, CAP_ROUND: prepare the next attempt with the same driver load
  * (no radio reset). Allowed only between attempts: the phone is gone (model
  * lifecycle IDLE after a confirmed drain, attaches == detaches, still
- * accepting), the accessory client is not bound (GONE or IDLE) and no
+ * accepting) or has already come back as a new connection, the accessory client is not bound (GONE or IDLE) and no
  * callback runs. Under A (as the queue-2 tasks and native detach), the AOA
  * steps and the accessory transfers go back to IDLE. Transfer objects of the
  * previous USB device are abandoned, never reused (they belong to that
@@ -726,8 +794,9 @@ static void next_round(STATE*s){
  s->r.status=170;
  if(stack_poisoned||!s->r.registration||!s->r.armed||session_halted||!aoa_ready||model_is_revoked()||model_is_faulted())return;
  model_info(s);
- if(!s->r.sample_valid||model_lifecycle.phase!=N50_IDLE||model_lifecycle.node||!model_lifecycle.accepting||
-    model_lifecycle.attaches!=model_lifecycle.detaches||active_callbacks){s->r.status=171;return;}
+ if(!s->r.sample_valid||!model_lifecycle.accepting||active_callbacks){s->r.status=171;return;}
+ if(!(model_lifecycle.phase==N50_IDLE&&!model_lifecycle.node&&model_lifecycle.attaches==model_lifecycle.detaches)&&
+    !(model_lifecycle.phase==N50_BOUND&&model_lifecycle.attaches==model_lifecycle.detaches+1&&model_lifecycle.attaches!=s98_attach)){s->r.status=171;return;}
  if(!lock_stack(s,173)){s->r.status=173;return;}
  s->r.status=172;
  if(acc_enter()){
@@ -737,13 +806,50 @@ static void next_round(STATE*s){
    other_node=other_vid=other_pid=other_ifnum=other_class=other_tick=0;
    acc_state=ACC_IDLE;acc_node=acc_usb=acc_iface=acc_ep_in=acc_ep_out=acc_mps_in=acc_mps_out=0;
    acc_requested=acc_pipe_in=acc_pipe_out=acc_closed=acc_open_in_rc=acc_open_out_rc=acc_request_status=acc_out_len=0;
-   acc_in.xfer=acc_in.submit=acc_in.status=acc_in.actual=acc_in.length=acc_in.xi=acc_in.xp[0]=acc_in.xp[1]=acc_in.xp[2]=acc_in.xp[3]=0;ILCX(&acc_in.state,S98_IDLE,ILCX(&acc_in.state,0,0));
-   acc_out.xfer=acc_out.submit=acc_out.status=acc_out.actual=acc_out.length=acc_out.xi=acc_out.xp[0]=acc_out.xp[1]=acc_out.xp[2]=acc_out.xp[3]=0;ILCX(&acc_out.state,S98_IDLE,ILCX(&acc_out.state,0,0));
+   acc_in.xfer=acc_in.submit=acc_in.status=acc_in.actual=acc_in.length=acc_in.seq=0;acc_in.buf=0;ILCX(&acc_in.state,S98_IDLE,ILCX(&acc_in.state,0,0));
+   acc_out.xfer=acc_out.submit=acc_out.status=acc_out.actual=acc_out.length=acc_out.seq=0;acc_out.buf=0;ILCX(&acc_out.state,S98_IDLE,ILCX(&acc_out.state,0,0));
    s->r.status=10;
   }
   acc_leave();
  }
  if(!unlock_stack(s))s->r.status=173;
+}
+#endif
+#ifdef N57_MODEL_ONLY
+/* With a phone already plugged in, registering makes the stack offer it to us before the call returns: it configures the phone again
+ * (requests that wait for their answer) and calls our probe and attach. That is work for queue 2, where every plugging in is
+ * handled, with both semaphores held as always. */
+static volatile LONG reg_state;static DWORD reg_guard;
+static void reg_task(void*ctx){
+ STATE*s=(STATE*)ctx;DWORD a,b,tid;
+ if(s!=state||ILCX(&reg_state,2,1)!=1)return;
+ tid=hy_tid(GetCurrentThread());
+ a=WaitForSingleObject((HANDLE)aoa_semA,0);if(a==WAIT_OBJECT_0)ReleaseSemaphore((HANDLE)aoa_semA,1,NULL);
+ b=WaitForSingleObject((HANDLE)aoa_semB,0);if(b==WAIT_OBJECT_0)ReleaseSemaphore((HANDLE)aoa_semB,1,NULL);
+ reg_guard=tid==aoa_q2tid&&a==WAIT_TIMEOUT&&b==WAIT_TIMEOUT&&!stack_poisoned;
+ if(reg_guard){
+  s->r.reg_result=((REGISTER)s->r.register_code)(1,ops,observer_name,0,&s->r.registration);
+  if(!s->r.reg_result&&s->r.registration)acc_reg_rc=((REGISTER)s->r.register_code)(1,acc_ops,acc_name,0,&acc_reg);
+ }
+ ILCX(&reg_state,3,2);
+}
+/* Caller holds A; released and taken again here. TRUE = both clients are registered (checked by the caller). */
+static BOOL register_queue2(STATE*s){
+ void*task=0;DWORD i;
+ s->r.status=126;
+ if(reg_state||((TASK_CREATE)0xc09487e8UL)(&task,2)||!task)return FALSE;
+ ILCX(&reg_state,1,0);
+ if(((TASK_ENQUEUE)0xc0948ec4UL)(task,0,reg_task,s)){ILCX(&reg_state,0,1);((TASK_FREE)0xc0949818UL)(task);return FALSE;}
+ if(!unlock_stack(s))return FALSE;
+ for(i=0;i<600&&ILCX(&reg_state,0,0)!=3;i++)Sleep(10);
+ if(!lock_stack(s,127))return FALSE;
+ if(ILCX(&reg_state,0,0)!=3)return FALSE;
+ ((TASK_FREE)0xc0949818UL)(task);
+ return reg_guard!=0;
+}
+/* The row of a client: nothing attached yet, or exactly the device it has taken. */
+static BOOL row_ok(const DWORD*row,const DWORD*o,const BYTE*name,DWORD node){
+ return row[0]==(DWORD)o&&row[1]==1&&row[2]==(DWORD)name&&(node?(row[3]&255)==1&&row[6]==node:!row[3]&&!row[6]);
 }
 #endif
 static void arm(STATE*s,const WCHAR*pin_path){
@@ -767,6 +873,18 @@ static void arm(STATE*s,const WCHAR*pin_path){
  zero(s->r.ep0,sizeof(s->r.ep0));zero(s->r.event,sizeof(s->r.event));zero(s->r.profile,sizeof(s->r.profile));s->r.profiles=s->r.profile_drops=0;s->r.arm_tick=GetTickCount();s->r.stop_tick=0;s->r.events=0;s->seen=s->dropped=0;s->enabled=1;s->r.stopped=0;
  #ifdef N57_MODEL_ONLY
  N50_Init(&model_lifecycle);s->r.control_busy=N50_IDLE;session_retained=1;
+#endif
+#ifdef N57_MODEL_ONLY
+ if(waiting_devices){
+  DWORD st=0;
+  if(!queue2_ready(s,&st)){s->enabled=0;s->r.status=st;session_retained=0;if(unlock_stack(s))unpin(s);return;}
+  if(!register_queue2(s)){if(s->r.status!=127&&s->r.status!=123)unlock_stack(s);s->enabled=0;return;}
+  if(s->r.reg_result||!s->r.registration||acc_reg_rc||!acc_reg){s->enabled=0;s->r.status=121;}
+  else if(find_registration(s,s->r.registration,row)||!row_ok(row,ops,observer_name,model_lifecycle.node)||find_registration(s,acc_reg,row)||!row_ok(row,acc_ops,acc_name,0)){s->enabled=0;s->r.status=122;}
+  else{s->r.armed=1;s->r.status=10;}
+  if(!unlock_stack(s))s->enabled=0;
+  return;
+ }
 #endif
  s->r.reg_result=((REGISTER)s->r.register_code)(1,ops,observer_name,0,&s->r.registration);
  if(s->r.reg_result||!s->r.registration){s->enabled=0;s->r.status=121;}
@@ -842,7 +960,8 @@ BOOL WINAPI DllMain(HMODULE h,DWORD reason,void*reserved){(void)reserved;if(reas
 DWORD WINAPI CAP_Init(DWORD reg,DWORD bus){STATE*s;DWORD result=0;(void)reg;(void)bus;
  if(ILCX(&control,1,0))return 0;
  {HMODULE core=GetModuleHandleW(L"coredll.dll");
-  if(core&&!hy_copy){hy_copy=(HY_COPY)GetProcAddressW(core,L"CeSafeCopyMemory");hy_tid=(HY_TID)GetProcAddressW(core,L"GetThreadId");hy_crf=(HY_CRF)GetProcAddressW(core,L"CacheRangeFlush");}}
+  if(core&&!hy_copy){hy_copy=(HY_COPY)GetProcAddressW(core,L"CeSafeCopyMemory");hy_tid=(HY_TID)GetProcAddressW(core,L"GetThreadId");}
+  if(core)dma_open(core);}
  if(!hy_copy){ILCX(&control,0,1);return 0;}
  if(!state&&!stack_poisoned){
   s=(STATE*)LocalAlloc(0x40,sizeof(STATE));
@@ -893,7 +1012,7 @@ void WINAPI CAP_PowerDown(DWORD ctx){
 BOOL WINAPI CAP_IOControl(DWORD ctx,DWORD code,void*input,DWORD inbytes,void*output,DWORD outbytes,DWORD*returned){
  STATE*s;DWORD n=0,step_req=0;BOOL ok=FALSE;WCHAR pin_path[MAX_PATH];
  if(returned&&!CeSafeCopyMemory(returned,&n,4)){SetLastError(87);return FALSE;}
- if(code==CAP_SEND||code==CAP_RECV)return acc_io(ctx,code,input,inbytes,output,outbytes,returned);
+ if(code==CAP_SEND||code==CAP_RECV||code==CAP_KICK)return acc_io(ctx,code,input,inbytes,output,outbytes,returned);
  if(code==CAP_CACHE)return cache_io(ctx,input,inbytes,output,outbytes,returned);
  if(ctx!=CAP_MAGIC||!(code==CAP_INFO||code==CAP_ARM||code==CAP_STOP||code==CAP_STEP||code==CAP_ACC||code==CAP_ROUND)){SetLastError(87);return FALSE;}
  if(code==CAP_ARM){

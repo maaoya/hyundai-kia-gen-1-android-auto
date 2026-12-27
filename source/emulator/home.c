@@ -12,7 +12,7 @@
 #include "draw.h"
 #include "home.h"
 #include "package.h"
-#define PAGE L"https://github.com/maaoya/hyundai-kia-gen1-android-auto"
+#define PAGE L"https://github.com/maaoya/hyundai-kia-gen-1-android-auto"
 #define W 880
 #define H 590
 enum { NONE = -1, OPEN = 100, START, FRESH, LINK };
@@ -107,7 +107,7 @@ static void paint(HDC to)
 
     T(L"by: Claude and \x0645\x0639\x0627\x0648\x064A\x0629 \x0627\x0644\x0633\x0627\x0645\x0631\x0627\x0626\x064A", 34, 532, 480, 20, f_small, 0xC4D0E4, left);
     T(L"Contains no Hyundai, Kia or LG software. Not affiliated with them. GPL-3.0", 34, 552, 520, 20, f_small, 0x6F7E99, left);
-    b = box_of(LINK); T(L"github.com/maaoya/hyundai-kia-gen1-android-auto", b.x, b.y, b.w, b.h, f_small, hot == LINK ? 0xBBD8FF : 0x7FB0F5, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    b = box_of(LINK); T(L"github.com/maaoya/hyundai-kia-gen-1-android-auto", b.x, b.y, b.w, b.h, f_small, hot == LINK ? 0xBBD8FF : 0x7FB0F5, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     BitBlt(to, 0, 0, cv.w, cv.h, cv.dc, 0, 0, SRCCOPY);
 }
 static void press(int id)

@@ -31,7 +31,7 @@ by: Claude and معاوية السامرائي
 
 | Folder | What it is |
 |---|---|
-| [release/Android Auto app](<release/Android Auto app>) | The app for the car: the files for the USB stick and the small helper app for the phone |
+| [release/Android Auto app](<release/Android Auto app>) | The app for the car: the files for the USB stick |
 | [release/Emulator](release/Emulator) | GEN15 Radio Emulator: runs the original software of a Hyundai or Kia radio in a window on Windows |
 | [source](source) | All source code, with [build instructions](source/README.txt) |
 
@@ -40,6 +40,7 @@ To download everything, press the green **Code** button at the top of this page,
 ### The app
 
 - The **MAP** button of the radio opens Google Maps from your phone, with touch and spoken directions.
+- **Nothing has to be installed on the phone.** The radio talks straight to the Android Auto that is already there, over the USB cable, like a new car does.
 - It does only the map, so it stays small and fast. Music and phone calls stay with the radio, over Bluetooth as before.
 - It is a normal Windows CE program that runs beside Hyundai's software. No Hyundai file is changed, replaced or deleted.
 - While the phone is connected, Hyundai's navigation is closed to give Google Maps more power. It is back at the next start of the radio.
@@ -55,14 +56,11 @@ Other Hyundai and Kia cars have the same kind of radio, but the app has not been
 
 You need an Android phone with Android Auto and Google Maps, a USB **data** cable, and an empty USB stick of 32 GB or less.
 
-### 1. Prepare the phone (once)
+### 1. The phone
 
-1. Copy `PrzekaznikAA_0.7.apk` from the folder [Phone](<release/Android Auto app/Phone>) to the phone and install it. It shows up as **AA Relay**.
-2. Open the Android Auto settings and touch **Version** ten times. Answer **OK** to turn on developer mode.
-3. Open the phone's settings, **Apps**, **Android Auto**, **Battery**, and choose **Unrestricted**. Do the same for **AA Relay**.
-4. In the Android Auto settings, open the menu (three dots) and touch **Start head unit server**.
+There is nothing to install and nothing to set up. Only make sure that Android Auto and Google Maps are on the phone and up to date.
 
-Repeat number 4 each time the phone has been restarted.
+If you used an older version of this project: the app **AA Relay** is not needed any more. You can uninstall it.
 
 ### 2. Prepare the USB stick
 
@@ -101,7 +99,7 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
   </tr>
   <tr>
     <td><img src="docs/images/install-5-ready.png" alt="Android Auto page that asks for the phone"></td>
-    <td><b>5. Take the stick out when the radio is on again, and press MAP.</b><br><br>Connect the unlocked phone with the cable. The first time, let the phone always open <b>AA Relay</b>. Google Maps opens on the radio.</td>
+    <td><b>5. Take the stick out when the radio is on again, and press MAP.</b><br><br>Unlock the phone and connect it with the cable. The first time, look at the phone and allow what Android Auto asks. Google Maps opens on the radio.</td>
   </tr>
 </table>
 
@@ -128,9 +126,10 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
 <details>
 <summary><b>Something went wrong?</b></summary>
 
-- The page on the radio says what happened. Take a photo of it and open an [issue](https://github.com/maaoya/hyundai-kia-gen1-android-auto/issues). Make sure that your device ID is not in the photo.
+- The page on the radio says what happened. Take a photo of it and open an [issue](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/issues). Make sure that your device ID is not in the photo.
 - **The radio does not restart by itself:** hold EJECT, then press and turn the volume knob.
-- **"No phone connected":** check that the head unit server on the phone is running (part 1, number 4), use another data cable, and plug the phone in again.
+- **"No phone connected":** use another cable (many cables only charge), use the USB socket that the radio reads music from, and plug the phone in again.
+- **It stays at "Connecting to your phone":** unlock the phone and look at its screen. Android Auto may be waiting for an answer there.
 - **The setup does not find the picture decoder:** copy `NK_ActiveSync\NK.bin` from an official Hyundai update next to `Setup.exe` on the stick and try again. Normally the radio already has this file.
 - **The clock of the radio is wrong:** start the radio once without the phone. Hyundai's navigation may be what sets the clock.
 
@@ -186,14 +185,14 @@ Good to know:
 
 - Windows may warn you because the program is not signed. Press **More info**, then **Run anyway**, or [build it yourself](source/README.txt).
 - Tested with one European update file, system version 8.2.7, which contains all 11 cars. Other versions and regions may not work.
-- Not emulated: sound, radio reception, Bluetooth, the USB port, the 3D map and the video decoder. To run Android Auto in it you need the developer tools described in [source/README.txt](source/README.txt).
+- Not emulated: sound, radio reception, Bluetooth, the 3D map and the video decoder. The USB port for the phone is emulated, but to run Android Auto in it you need the developer tools described in [source/README.txt](source/README.txt).
 - The radios are kept in `%LOCALAPPDATA%\GEN15 Emulator`. Delete that folder to get the space back.
 
 ## Licence and credits
 
 This project is free software under the [GPL-3.0](LICENSE). It builds on the work of others:
 
-- [Hyundai-Gen15-AA-Mod](https://github.com/kvonloraque/Hyundai-Gen15-AA-Mod) 0.7.1 by kvonloraque: the Android Auto engine, the USB driver, the player and AA Relay. The engine here is a [shortened and faster version](source/engine/README.txt) that does only maps.
+- [Hyundai-Gen15-AA-Mod](https://github.com/kvonloraque/Hyundai-Gen15-AA-Mod) 0.7.1 by kvonloraque: the Android Auto engine, the USB driver and the player. The engine and driver here are [changed](source/engine/README.txt): only maps, faster, and connected directly to the phone.
 - [Mbed TLS](https://github.com/Mbed-TLS/mbedtls): encryption.
 - [aasdk](https://github.com/f1xpl/aasdk): the public head unit certificate that Android Auto asks for. Google can block it at any time, and the app would then stop connecting.
 - [MediaNavMods](https://github.com/yosicovich/MediaNavMods) by yosicovich: the format of the update files.

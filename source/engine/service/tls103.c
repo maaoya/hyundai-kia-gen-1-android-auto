@@ -28,11 +28,11 @@ static BYTE stream[131072] __attribute__((aligned(8)));static DWORD stream_len;
 static BYTE msgbuf[40000];static DWORD msg_len,msg_total,msg_flags,msg_partial;
 static BYTE tls_cap[16384];static DWORD tls_cap_len;
 static BYTE cred[3][4096];
-static BYTE frame[4200],drainbuf[4096],hs[16384];
+static BYTE frame[4200],drainbuf[4160],hs[16384];
 static DWORD tls_dll,tls_selftest,tls_creds,tls_open,tls_first_step,tls_hello,tls_steps,tls_last_step,tls_done;
 static DWORD tls_auth_sent,tls_peer_flags,tls_last_error,tls_rx_frames,tls_rx_msgs,tls_rx_tls_msgs,tls_rx_other;
 static DWORD tls_tx_msgs,tls_rx_bytes,tls_polls,tls_detached,tls_fail,tls_after_auth_id,tls_after_auth_flags,tls_after_auth_len;
-static DWORD tls_send_fail,tls_close;
+static DWORD tls_send_fail,tls_close,tls_flights,tls_flight_odd;static const DWORD*tls_damage;      /* damaged records: only the check value, content, wrong check bytes */
 static BYTE tls_after_auth[16];
 
 static DWORD read_sibling(const WCHAR*name,BYTE*buf,DWORD max){
@@ -42,40 +42,41 @@ static DWORD read_sibling(const WCHAR*name,BYTE*buf,DWORD max){
  if(!ReadFile(h,buf,max,&n,NULL)||n>=max)n=0;
  CloseHandle(h);return n;
 }
-/* v12 relay mode (PRZEKAZNIK.txt next to the EXE): all AA bytes go through HLNK (hlnk103.c). */
-static DWORD hl_mode;
-static BOOL hl_tx(const BYTE*p,DWORD n);
-static DWORD hl_pump(void);
+static BOOL us_tx(const BYTE*p,DWORD n);
+static DWORD us_pump(void);static BOOL us_stop(void);static void us_report(void);
+/* The driver's buffers and counters, see CAP_CACHE: 1 = own transfer memory, 0 = the stack's hidden copy, 0xffffffff = only ask */
+static DWORD cache_info[16];
+static void cache_query(DWORD mode){DWORD n=0;memset(cache_info,0,sizeof(cache_info));
+ if(!DeviceIoControl(capture.dev,CAP_CACHE,&mode,4,cache_info,sizeof(cache_info),&n,NULL))cache_info[1]=0xffffffffUL;}
 /* One AA message as a single plain frame on channel 0. */
 static BOOL aa_send(DWORD id,const BYTE*p,DWORD n){
- IO_HEAD h;DWORD r,i,k;
  if(n+6>sizeof(frame)||n+2>0x3fff)return FALSE;
- frame[0]=0;frame[1]=3;frame[2]=(BYTE)((n+2)>>8);frame[3]=(BYTE)(n+2);frame[4]=(BYTE)(id>>8);frame[5]=(BYTE)id;
- for(i=0;i<n;i++)frame[6+i]=p[i];
- if(hl_mode){if(hl_tx(frame,n+6)){tls_tx_msgs++;return TRUE;}return FALSE;}
- for(k=0;k<60;k++){
-  r=0;if(!DeviceIoControl(capture.dev,CAP_SEND,frame,n+6,&h,sizeof(h),&r,NULL)||r<sizeof(h))return FALSE;
-  if(h.result==140){tls_tx_msgs++;return TRUE;}
-  if(h.result!=166)return FALSE;   /* 166: previous OUT still in flight */
-  Sleep(50);
- }
- return FALSE;
+ frame[0]=0;frame[1]=3;frame[2]=(BYTE)((n+2)>>8);frame[3]=(BYTE)(n+2);frame[4]=(BYTE)(id>>8);frame[5]=(BYTE)id;memcpy(frame+6,p,n);
+ if(!us_tx(frame,n+6))return FALSE;
+ tls_tx_msgs++;return TRUE;
 }
-/* Pull one completed bulk IN transfer, if any, into the byte stream. */
-static DWORD aa_poll(void){
- IO_HEAD*h=(IO_HEAD*)rxbuf;DWORD r=0,i;
- tls_polls++;
- if(hl_mode){r=hl_pump();if(r==168)tls_detached=1;return r;}
- if(!DeviceIoControl(capture.dev,CAP_RECV,NULL,0,rxbuf,sizeof(rxbuf),&r,NULL)||r<sizeof(IO_HEAD)||h->magic!=0x41434331UL)return 0xffffffffUL;
- if((h->result==140||h->result==168)&&!h->status&&h->actual&&r==sizeof(IO_HEAD)+h->actual&&stream_len+h->actual<=sizeof(stream)){
-  for(i=0;i<h->actual;i++)stream[stream_len+i]=rxbuf[sizeof(IO_HEAD)+i];
-  stream_len+=h->actual;tls_rx_bytes+=h->actual;
- }
- if(h->result==168)tls_detached=1;
- return h->result;
+/* Handshake data for the phone: made so long that the whole message is a multiple of 4 (not of 512) bytes. TLS allows a handshake
+ * message to be cut into records anywhere, and every cut adds the 5 bytes of a record head: the first record is cut into up to
+ * seven more with 4 bytes each. */
+static DWORD tls_align(BYTE*d,DWORD n,DWORD cap){
+ BYTE head[28],h[3];DWORD k=(2-n)&3,len,i;
+ if(!((n+5*k+6)&511))k+=4;
+ if(!k||n<5||d[0]!=22)return n;
+ len=((DWORD)d[3]<<8)|d[4];
+ if(len<4*k+4||n<5+len||n+5*k>cap)return n;
+ memcpy(head,d+5,4*k);memcpy(h,d,3);
+ memmove(d+9*k+5,d+5+4*k,n-5-4*k);
+ for(i=0;i<k;i++){memcpy(d+9*i,h,3);d[9*i+3]=0;d[9*i+4]=4;memcpy(d+9*i+5,head+4*i,4);}
+ len-=4*k;memcpy(d+9*k,h,3);d[9*k+3]=(BYTE)(len>>8);d[9*k+4]=(BYTE)len;
+ return n+5*k;
 }
-static void consume(DWORD n){DWORD i;for(i=n;i<stream_len;i++)stream[i-n]=stream[i];stream_len-=n;}
-#include "hlnk103.c"
+static BOOL tls_flight(DWORD n){
+ n=tls_align(drainbuf,n,sizeof(drainbuf));tls_flights++;if((n+6)&3)tls_flight_odd++;
+ return aa_send(3,drainbuf,n);
+}
+static DWORD aa_poll(void){DWORD r=us_pump();tls_polls++;if(r==168)tls_detached=1;return r;}
+static void consume(DWORD n){if(n<stream_len)memmove(stream,stream+n,stream_len-n);stream_len-=n;}
+#include "usb103.c"
 /* 1 when a complete channel-0 message is in msgbuf (FIRST/MIDDLE/LAST joined). */
 static int aa_next(void){
  while(stream_len>=4){
@@ -131,7 +132,8 @@ static void tls_stage(void){
  LastError=(TLS_I)GetProcAddressW(dll,L"HYTLS_LastError");Close=(TLS_U)GetProcAddressW(dll,L"HYTLS_Close");
  SelfTest=(TLS_U)GetProcAddressW(dll,L"HYTLS_SelfTest");
  tls_write=(TLS_RW)GetProcAddressW(dll,L"HYTLS_Write");tls_read=(TLS_RW)GetProcAddressW(dll,L"HYTLS_Read");tls_feed=Feed;tls_drain=Drain;
- if(!Open||!Feed||!Drain||!Step||!Done||!PeerFlags||!LastError||!Close||!SelfTest||!tls_write||!tls_read){add(L"TLS export missing\r\n");checkpoint();return;}
+ {const DWORD*(*Damage)(void)=(const DWORD*(*)(void))GetProcAddressW(dll,L"HYTLS_Damage");tls_damage=Damage?Damage():0;}
+ if(!tls_damage||!Open||!Feed||!Drain||!Step||!Done||!PeerFlags||!LastError||!Close||!SelfTest||!tls_write||!tls_read){add(L"TLS export missing\r\n");checkpoint();return;}
  t0=GetTickCount();tls_selftest=SelfTest();field(L"TLS self-test: ",tls_selftest);field(L" ms: ",GetTickCount()-t0);
  /* Head-unit files placed by the user next to the EXE (checked before the
   * session starts). The verify-none TLS layer needs no phone CA or name;
@@ -147,11 +149,11 @@ static void tls_stage(void){
  t0=GetTickCount();tls_open=Open(&cfg);field(L"TLS open: ",tls_open);field(L" ms: ",GetTickCount()-t0);
  if(!tls_open){hf(L"TLS last error: ",(DWORD)LastError());checkpoint();return;}
  rc=Step();tls_first_step=(DWORD)rc;hf(L"First step: ",tls_first_step);
- n=Drain(drainbuf,sizeof(drainbuf));field(L"ClientHello bytes: ",n);
- tls_hello=n&&aa_send(3,drainbuf,n);field(L"ClientHello sent: ",tls_hello);checkpoint();
+ n=Drain(drainbuf,4096);field(L"ClientHello bytes: ",n);
+ tls_hello=n&&tls_flight(n);field(L"ClientHello sent: ",tls_hello);checkpoint();
  t0=GetTickCount();
  while(tls_hello&&(DWORD)(GetTickCount()-t0)<25000){
-  if(aa_poll()==168)tls_detached=1;
+  i=aa_poll();if(i==163||i==0xffffffffUL||us_stop()){tls_send_fail=1;break;}
   while(aa_next()){
    id=msg_len>=2?(((DWORD)msgbuf[0]<<8)|msgbuf[1]):0;
    if(msg_flags&8){tls_rx_other++;if(tls_auth_sent&&!tls_after_auth_len){tls_after_auth_flags=msg_flags;tls_after_auth_len=msg_len;for(i=0;i<16&&i<msg_len;i++)tls_after_auth[i]=msgbuf[i];}continue;}
@@ -161,8 +163,8 @@ static void tls_stage(void){
    for(i=2;i<msg_len&&tls_cap_len<sizeof(tls_cap);i++)tls_cap[tls_cap_len++]=msgbuf[i];
    Feed(msgbuf+2,msg_len-2);
    t1=GetTickCount();rc=Step();add(L"Handshake step ms: ");dec(GetTickCount()-t1);field(L" at ms ",GetTickCount()-t0);tls_steps++;tls_last_step=(DWORD)rc;
-   n=Drain(drainbuf,sizeof(drainbuf));
-   if(n&&!aa_send(3,drainbuf,n))tls_send_fail=1;
+   n=Drain(drainbuf,4096);
+   if(n&&!tls_flight(n))tls_send_fail=1;
    if(Done()){tls_done=1;if(aa_send(4,(const BYTE*)"\x08\x00",2)){tls_auth_sent=1;t_auth=GetTickCount();}break;}
    else if(rc<0&&rc!=TLS_WANT_READ&&rc!=TLS_WANT_WRITE)tls_fail=1;
   }
@@ -172,13 +174,14 @@ static void tls_stage(void){
  }
  (void)t_auth;
  if(tls_auth_sent)aa_session();
- if(hl_mode){if(!tls_auth_sent)hl_report();hl_close();if(!car_mode||car_ending)hl_send_report();}
+ if(!tls_auth_sent)us_report();
  tls_peer_flags=PeerFlags();tls_last_error=(DWORD)LastError();tls_close=Close();
  field(L"Handshake steps: ",tls_steps);hf(L"Last step: ",tls_last_step);field(L"Handshake done: ",tls_done);
  hf(L"Peer verify flags: ",tls_peer_flags);hf(L"TLS last error: ",tls_last_error);field(L"TLS close: ",tls_close);
  field(L"AA frames received: ",tls_rx_frames);field(L"AA messages received: ",tls_rx_msgs);field(L"SSL_HANDSHAKE received: ",tls_rx_tls_msgs);
  field(L"Other/encrypted messages: ",tls_rx_other);field(L"Messages sent: ",tls_tx_msgs);field(L"Bytes received: ",tls_rx_bytes);
  field(L"Receive polls: ",tls_polls);field(L"Detached during TLS: ",tls_detached);field(L"Send failure: ",tls_send_fail);
+ field(L"Handshake parts sent: ",tls_flights);field(L" not a multiple of 4: ",tls_flight_odd);
  field(L"AUTH_COMPLETE sent: ",tls_auth_sent);
  if(tls_after_auth_len){hf(L"Next message id: ",tls_after_auth_id);hf(L"Next message flags: ",tls_after_auth_flags);
   field(L"Next message length: ",tls_after_auth_len);byteshex(L"Next message head: ",tls_after_auth,tls_after_auth_len<16?tls_after_auth_len:16);}

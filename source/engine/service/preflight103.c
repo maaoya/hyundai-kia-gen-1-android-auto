@@ -8,9 +8,9 @@ static uint32_t one(const N51_Input*i,const N50*s,P77_Report*r){
  N50_View v;N39_READER nr={i->ctx,i->read};N39_SNAPSHOT ep;uint32_t node[10],iv[12],q[2],ifp,parent[17],pi[12],hub[17],hi[12],hc[17],reg[2];
  uint8_t d[18],f[9],m[2],*c=p77_config;uint32_t total,k,n;
  if(!N51_View(i,&v)||v.nodes!=1||v.node!=s->node)return P77_REGISTRY;
- if(!ptr(v.node)||!rd(i,v.node,node,sizeof(node))||node[0]!=i->registration||node[6]!=1||!ptr(node[9])||!rd(i,node[9],iv,sizeof(iv))||iv[0]!=2||iv[1]!=1||iv[2]>15||!ptr(iv[6])||!ptr(iv[7]))return P77_NODE;
+ if(!ptr(v.node)||!rd(i,v.node,node,sizeof(node))||node[0]!=i->registration||node[6]!=1||!ptr(node[9])||!rd(i,node[9],iv,sizeof(iv))||!iv[0]||iv[0]>15||iv[1]!=1||iv[2]>15||!ptr(iv[6])||!ptr(iv[7]))return P77_NODE;
  /* Recheck direct EHCI topology; child is bound, unlike N55 pre-attach. */
- if(!ptr(node[4])||!rd(i,node[4],parent,sizeof(parent))||parent[6]!=1||!ptr(parent[9])||!rd(i,parent[9],pi,sizeof(pi))||pi[0]!=2||pi[1]!=1||pi[2]!=0xffffffffu||pi[3]!=iv[3]||pi[4]!=iv[4]||pi[6]!=iv[6]||!pi[8]||pi[8]>16||pi[10]!=node[4]||iv[10]!=node[4])return P77_NODE;
+ if(!ptr(node[4])||!rd(i,node[4],parent,sizeof(parent))||parent[6]!=1||!ptr(parent[9])||!rd(i,parent[9],pi,sizeof(pi))||pi[0]!=iv[0]||pi[1]!=1||pi[2]!=0xffffffffu||pi[3]!=iv[3]||pi[4]!=iv[4]||pi[6]!=iv[6]||!pi[8]||pi[8]>16||pi[10]!=node[4]||iv[10]!=node[4])return P77_NODE;
  if(!ptr(parent[4])||!rd(i,parent[4],hub,sizeof(hub))||hub[6]!=1||!ptr(hub[9])||!rd(i,hub[9],hi,sizeof(hi))||hi[3]!=6||hi[4]!=12||hi[0]!=0||hi[10]!=hub[4]||!ptr(hub[0])||!rd(i,hub[0],reg,8)||reg[0]!=0xc09807acu||reg[1]!=1)return P77_NODE;
  if(!ptr(hub[4])||!rd(i,hub[4],hc,sizeof(hc))||hc[4]||!ptr(hc[0])||!rd(i,hc[0],reg,8)||reg[0]!=0xc09807d4u||reg[1]!=0)return P77_NODE;
  if(!N39_Capture(&nr,iv[6],&ep)||ep.kind!=N39_EHCI_TABLE_MATCH||ep.packet!=64||ep.refs!=1||ep.bus!=hc[8]||!ptr(ep.bus)||!ptr(ep.pipe))return P77_EP0;

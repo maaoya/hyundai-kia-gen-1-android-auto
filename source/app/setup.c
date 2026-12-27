@@ -107,7 +107,7 @@ static BOOL put_file(const WCHAR *name) {
     s[0] = 0; wcat(s, L"Could not be copied (radio storage full?): "); wcat(s, b); rline(s); return FALSE;
 }
 static BOOL put_engine(void) {
-    static const WCHAR *const part[] = {L"PRZEKAZNIK.txt", L"HyundaiDiag103.exe", L"HyundaiCapture103.dll", L"HyundaiTLS15.dll", L"HyundaiPlay103.exe", L"hu_cert.der", L"hu_key.der", L"CAR.txt"}; WCHAR a[MAX_PATH], b[MAX_PATH]; DWORD i;
+    static const WCHAR *const part[] = {L"HyundaiDiag103.exe", L"HyundaiCapture103.dll", L"HyundaiTLS15.dll", L"HyundaiPlay103.exe", L"hu_cert.der", L"hu_key.der", L"CAR.txt"}; WCHAR a[MAX_PATH], b[MAX_PATH]; DWORD i;
     CreateDirectoryW(ENGINE_DIR, 0); if (exists(WAITING)) empty_dir(WAITING);
     join(a, ENGINE_DIR, L"DecodeFilter.dll", 0); join(b, ENGINE_DIR, L"VideoRenderer.dll", 0);
     if (!(exists(a) && exists(b) && (in_use(a) || in_use(b))) && !decoder_from_radio(ENGINE_DIR)) { rline(L"The picture decoder was not found (NK.bin missing on the stick?)"); return FALSE; }

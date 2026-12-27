@@ -52,6 +52,9 @@ HANDLE CreateFileMappingW(HANDLE, void *, DWORD, DWORD, DWORD, const WCHAR *); v
 HWND FindWindowW(const WCHAR *, const WCHAR *); BOOL PostMessageW(HWND, UINT, WPARAM, LPARAM);
 MMRESULT waveOutOpen(HWAVEOUT *, UINT, const WAVEFORMATEX *, DWORD, DWORD, DWORD); MMRESULT waveOutClose(HWAVEOUT); MMRESULT waveOutReset(HWAVEOUT); MMRESULT waveOutPrepareHeader(HWAVEOUT, WAVEHDR *, UINT); MMRESULT waveOutUnprepareHeader(HWAVEOUT, WAVEHDR *, UINT); MMRESULT waveOutWrite(HWAVEOUT, WAVEHDR *, UINT);
 UINT waveOutGetNumDevs(void);
+#define WAIT_TIMEOUT 258
+LONG InterlockedCompareExchange(volatile LONG *, LONG, LONG); LONG InterlockedIncrement(volatile LONG *); LONG InterlockedDecrement(volatile LONG *);        /* the driver's */
+void SetLastError(DWORD); HMODULE GetModuleHandleW(const WCHAR *); BOOL FreeLibrary(HMODULE); void *LocalAlloc(UINT, DWORD); void *LocalFree(void *); BOOL ReleaseSemaphore(HANDLE, LONG, LONG *);
 #define GetCurrentThread() ((HANDLE)0x41)                                    /* the CE pseudo handles */
 #define GetCurrentProcess() ((HANDLE)0x42)
 void *memcpy(void *, const void *, size_t); void *memmove(void *, const void *, size_t); void *memset(void *, int, size_t);

@@ -119,7 +119,7 @@ static const NOTE *message(void) {
         wait = {L"No phone connected!", {L"Connect your phone with the USB cable.", L"If it is already connected, unplug it", L"and plug it in again."}},
         prepare = {L"Phone found", {L"Preparing the connection..."}},
         connecting = {L"Connecting to your phone...", {NULL}},
-        slow = {L"Connecting to your phone...", {L"If this takes long, open Android Auto on the phone", L"and choose Start head unit server in its menu."}},
+        slow = {L"Connecting to your phone...", {L"Unlock your phone and look at its screen.", L"Allow Android Auto there if it asks."}},
         live = {L"Connected", {L"Opening the map..."}},
         ended = {L"Disconnected", {L"Touch Connect to start it again."}},
         retry = {L"The connection was lost!", {L"Connecting again..."}},
@@ -133,7 +133,7 @@ static const NOTE *message(void) {
     case CAR_WAIT_PHONE: return &wait;
     case CAR_PREPARE: return &prepare;
     case CAR_CONNECTING: return ctl->detail > 1 ? &slow : &connecting;
-    case CAR_LIVE: return &live;
+    case CAR_LIVE: return ctl->detail > 1 ? &slow : &live;
     case CAR_ENDED: return &ended;
     case CAR_RETRY: return &retry;
     case CAR_REPLUG: return &replug;

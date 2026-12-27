@@ -12,9 +12,10 @@
 #define CAP_ARM 0x00222014UL
 #define CAP_STOP 0x00222018UL
 #define CAP_STEP 0x00222020UL  /* USB98: input DWORD = handshake step 0..7 */
-#define CAP_ACC 0x00222024UL   /* USB99: open accessory bulk pipes, send AA VERSION_REQUEST */
+#define CAP_ACC 0x00222024UL   /* USB99: open accessory bulk pipes */
 #define CAP_SEND 0x00222028UL  /* USB100: input = bytes for bulk OUT (<=4096) */
 #define CAP_RECV 0x0022202CUL  /* USB100: output = ACC_IO_HEAD + bulk IN bytes */
+#define CAP_KICK 0x00222038UL  /* direct link: the phone in accessory mode is made to connect anew; output = ACC_IO_HEAD */
 enum {ACC_IDLE,ACC_BOUND,ACC_GONE,ACC_FAULT};
 #define CAP_MAX 96
 #define CAP_PROFILE_MAX 8

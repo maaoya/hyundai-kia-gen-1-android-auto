@@ -1,5 +1,5 @@
-/* Emulated port to the PC side: two byte streams (TCP to phonebridge.py on 127.0.0.1). Registers per channel, 0x100 apart:
- * 0 connected, 4 guest address, 8 send n bytes from there, 12 bytes waiting, 16 fetch n bytes to there. */
+/* Two byte streams to a program on this PC (TCP to usbphone.py on 127.0.0.1): 0 = what is plugged into the USB port (ehci.h), 1 = the
+ * picture decoder (host_call in ehci.h, used by phone\playstub.c). */
 #include <winsock2.h>
 #include <windows.h>
 #include <stdlib.h>

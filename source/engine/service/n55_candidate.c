@@ -20,7 +20,7 @@ static uint32_t snapshot55(const N39_READER*r,uint32_t node,Snapshot*t,N55_DIAG*
  if(!n55_read(r,node,t->child,sizeof(t->child))||t->child[0]||t->child[6]!=1||
     !n55_read(r,t->child[9],t->ci,sizeof(t->ci)))return 0;
  usb=t->ci[6];d->vid=t->ci[3];d->pid=t->ci[4];d->ifnum=t->ci[2];d->reason=3;
- if(t->ci[0]!=2||t->ci[1]!=1||t->ci[2]>15||t->ci[10]!=t->child[4])return 0;
+ if(!t->ci[0]||t->ci[0]>15||t->ci[1]!=1||t->ci[2]>15||t->ci[10]!=t->child[4])return 0;
  /* Composite attach has already set config/count and self-reference
   * in parent ivars; the earlier root probe had different values. */
  d->reason=16;
@@ -28,7 +28,7 @@ static uint32_t snapshot55(const N39_READER*r,uint32_t node,Snapshot*t,N55_DIAG*
  d->reason=17;if(t->parent[6]!=1)return 0;
  d->reason=18;if(!n55_read(r,t->parent[9],t->pi,sizeof(t->pi)))return 0;
  d->reason=19;if(t->pi[6]!=usb)return 0;
- d->reason=20;if(t->pi[0]!=2)return 0;
+ d->reason=20;if(t->pi[0]!=t->ci[0])return 0;
  d->reason=21;if(t->pi[1]!=t->ci[1])return 0;
  d->reason=22;if(t->pi[2]!=0xffffffffu)return 0;
  d->reason=23;if(t->pi[3]!=t->ci[3]||t->pi[4]!=t->ci[4])return 0;

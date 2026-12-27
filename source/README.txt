@@ -16,6 +16,7 @@ For the radio programs unpack these two into a folder "thirdparty" next to "sour
 then:
   python source\app\make.py                       Herbert.exe and Setup.exe
   python source\engine\build_service.py           HyundaiDiag103.exe
+  python source\engine\build_driver.py            HyundaiCapture103.dll
   python source\engine\tls\build_tls.py           HyundaiTLS15.dll
 ABERAHAM.exe on the stick is a copy of Setup.exe.
 The results are byte for byte the programs in "release\Android Auto app\USB stick".
@@ -28,9 +29,11 @@ EMULATOR, FOR DEVELOPERS
 Started as  i40emu <NK.bin> 0 NUL <drive.img>  it skips the start window and is controlled by settings in the
 environment (see main() in i40emu.c) and by a control file (see win.c): tap, key, shot.
 
-Android Auto in the emulator: the radio's USB port and video decoder are not emulated. The two programs in
-emulator\phone (capstub.c, playstub.c) take the place of HyundaiCapture103.dll and HyundaiPlay103.exe on the emulated
-stick, and phonebridge.py connects them to a phone on the adb cable or to testphone.py (pip install av pillow
-cryptography). They are for the emulator only and must never go into a car. To build them:
-  python source\build.py source\emulator\phone\capstub.c HyundaiCapture103.dll -Isource\engine\service
+Android Auto in the emulator: the USB controller is emulated (ehci.h), so the radio's own USB software and the real driver run
+as they are. What is plugged in is played by a program on the PC (pip install av pillow cryptography):
+  python source\emulator\phone\usbphone.py          a test phone with a moving test picture
+  python source\emulator\phone\usbphone.py --real   a real phone on the PC's USB cable, with its own Android Auto (needs adb)
+Start it first, then the emulator with I40_PHONE=5299 in the environment. I40_USBFAULT="500,0" plays the damaged bytes of a
+real radio. Only the video decoder is missing: playstub.c takes the place of HyundaiPlay103.exe in the folder Hyundai147 of the
+emulated drive. It is for the emulator only and must never go into a car. To build it:
   python source\build.py source\emulator\phone\playstub.c HyundaiPlay103.exe -Isource\engine\service

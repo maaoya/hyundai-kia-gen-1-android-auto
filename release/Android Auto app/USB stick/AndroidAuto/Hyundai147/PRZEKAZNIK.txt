@@ -1,3 +1,0 @@
-Tryb przekaznika (wersja 12): radio rozmawia z aplikacja Przekaznik AA w telefonie.
-Usun ten plik, aby wrocic do bezposredniego Android Auto (stary tryb).
-

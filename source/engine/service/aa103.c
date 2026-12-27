@@ -12,13 +12,14 @@
 #define AA_BULK 3
 #define AA_CONTROL 4
 #define AA_ENC 8
-#define AA_QUIET_FIRST_MS 15000UL  /* nothing received at all: before the first picture (the phone may be asking something) */
+#define AA_QUIET_ASK_MS 180000UL   /* nothing received at all: before the phone has asked what this radio can do (it may be asking its user something) */
+#define AA_QUIET_FIRST_MS 30000UL  /* ... before the first picture */
 #define AA_QUIET_MS 6000UL         /* ... and after it: the phone answers our ping every second, so this is a dead link */
 #define AA_MAX_AU 262144UL         /* the player's limit for one picture */
 #define VID_BACKLOG 3UL            /* pictures the player may be behind before the phone has to wait */
 #define VID_HOLD_MS 400UL          /* but it never waits longer than this for one answer */
 #include "live103.h"
-static DWORD live_geom,live_started,live_fed,live_touch_sent;
+static DWORD live_geom,live_started,live_fed,live_touch_sent,live_idr_seen,live_need_idr;
 static void live_au(BYTE*,DWORD);static void live_config(const BYTE*,DWORD);static BOOL live_start(void);
 static void live_pump(void);static BOOL live_player_gone(void);static DWORD live_waiting(void);static DWORD live_behind(void);
 static DWORD pv64(BYTE*,DWORD,DWORD,DWORD);static void mul64(DWORD,DWORD,DWORD*,DWORD*);static void live_reset(void);
@@ -40,10 +41,9 @@ static DWORD vid_owed,vid_owed_t,vid_held,vid_held_max,vid_first_ms;
 static DWORD tln_n,tln_last,tln[TLN_MAX][TLN_N];
 static DWORD ping_sent,ping_resp,ping_last;
 static DWORD aa_verdict_code,aa_t0;
-/* USB driver: buffer mode and its counters */
-static DWORD cache_info[16];
-static void cache_query(DWORD mode){DWORD n=0;memset(cache_info,0,sizeof(cache_info));
- if(!DeviceIoControl(capture.dev,CAP_CACHE,&mode,4,cache_info,sizeof(cache_info),&n,NULL))cache_info[1]=0xffffffffUL;}
+/* damaged data from the phone: messages left out or played anyway, how many in a row, and what the TLS layer had counted before */
+static DWORD dmg_msgs,dmg_run,dmg_base[3],ch_bad[AA_CHANNELS];
+#define DMG_MAX 8
 static DWORD sd_30,sd_music,bye_ack,prio_high,prio_changes;
 
 static void mcopy(BYTE*d,const BYTE*s,DWORD n){memcpy(d,s,n);}
@@ -73,14 +73,22 @@ static BOOL pb_get(const BYTE*b,DWORD n,DWORD want,DWORD*val){
  return FALSE;
 }
 
-/* ---- transmit: messages are queued as plain text and leave together, one link frame for all answers of a round ---- */
+/* ---- transmit: messages are queued as plain text and leave together, one transfer for all answers of a round ----
+ * The last message gets a few bytes more, so that the transfer is a multiple of 4 and not of 512: field 1999, which no message
+ * has, with a zero written in as many bytes as needed. The phone's protobuf code skips fields it does not know. */
 #define TXM_MAX 32
-static BYTE txq[4096],txm_buf[4096];
-static DWORD txm_n,txm_used,txm_base,txm_ch[TXM_MAX],txm_fl[TXM_MAX],txm_off[TXM_MAX],txm_len[TXM_MAX],tls_ov=29,tx_batches;
+static BYTE txq[4096],txm_buf[4096+16];              /* 16: room for the padding behind the last message */
+static DWORD txm_n,txm_used,txm_base,txm_ch[TXM_MAX],txm_fl[TXM_MAX],txm_off[TXM_MAX],txm_len[TXM_MAX],tls_ov=21,tx_batches;   /* tls_ov: what encryption adds, 21 ChaCha20 or 29 AES-GCM, both 1 more than a multiple of 4 */
 static BOOL tx_flush(void){
  DWORD i,m,L=0;int w;BOOL ok;
  if(!txm_n)return TRUE;
  for(i=0;i<txm_n;i++){
+  if(i==txm_n-1){
+   DWORD t=L+4+tls_ov+txm_len[i],pad=(0-t)&3;BYTE*q=txm_buf+txm_off[i]+txm_len[i];
+   if(pad==1||pad==2)pad+=4;                                              /* 3 bytes at least: two for the field number */
+   if(!((t+pad)&511))pad+=4;
+   if(pad){*q++=0xf8;*q++=0x7c;for(m=3;m<pad;m++)*q++=0x80;*q=0;txm_len[i]+=pad;}
+  }
   w=tls_write(txm_buf+txm_off[i],txm_len[i]);
   if(w!=(int)txm_len[i]){aa_write_rc=(DWORD)w;goto fail;}
   if(L+4+txm_len[i]+64>sizeof(txq))goto fail;
@@ -90,15 +98,15 @@ static BOOL tx_flush(void){
   aa_tx_msgs++;
  }
  txm_n=txm_used=txm_base=0;tx_batches++;
- ok=hl_tx(txq,L);
- if(!ok){aa_tx_fail++;if(hl_detached){aa_detached=1;aa_stop_reason=5;}else aa_stop_reason=13;}
+ ok=us_tx(txq,L);
+ if(!ok){aa_tx_fail++;if(us_detached){aa_detached=1;aa_stop_reason=5;}else aa_stop_reason=13;}
  return ok;
 fail:
  txm_n=txm_used=txm_base=0;aa_tx_fail++;aa_stop_reason=13;return FALSE;      /* a record was lost: the cipher sequence no longer fits */
 }
 static BOOL sess_send(DWORD ch,DWORD flags,DWORD id,const BYTE*body,DWORD n){
  if(n+2>sizeof(txplain)){aa_tx_fail++;return FALSE;}
- if((txm_n>=TXM_MAX-1||txm_base+4+tls_ov+n+2>3400||txm_used+n+18>sizeof(txm_buf))&&!tx_flush())return FALSE;
+ if((txm_n>=TXM_MAX-1||txm_base+4+tls_ov+n+2>3400||txm_used+n+2>sizeof(txm_buf)-16)&&!tx_flush())return FALSE;
  txm_ch[txm_n]=ch;txm_fl[txm_n]=flags;txm_off[txm_n]=txm_used;txm_len[txm_n]=n+2;
  txm_buf[txm_used]=(BYTE)(id>>8);txm_buf[txm_used+1]=(BYTE)id;mcopy(txm_buf+txm_used+2,body,n);
  txm_used+=n+2;txm_base+=4+tls_ov+n+2;txm_n++;return TRUE;
@@ -208,13 +216,20 @@ static void aa_message(DWORD ch,DWORD fl){
  else if(ch>=3)av_msg(ch,id,b,n,fl);
  else unknown(ch,id,fl,n);
 }
+/* A message whose content did not arrive whole (rare: only when a word in the middle was wrong). Answered like any other, so that
+ * the phone goes on. Sound is played anyway: four wrong bytes are a click, a gap is worse. */
+static void aa_damaged(DWORD ch,DWORD fl){
+ dmg_msgs++;
+ if(ch==3){media_ack(3,1);if(live_idr_seen)live_need_idr=1;return;}                  /* pictures go on with the next key frame */
+ if(ch>=4&&ch<=6&&ch_len[ch]>2&&!ch_msg[ch][0]&&ch_msg[ch][1]<2){aa_message(ch,fl);return;}
+}
 static void aa_frame(DWORD ch,DWORD fl,const BYTE*p,DWORD n){
- DWORD t=fl&3,cap,room;BYTE*b;int r;
+ DWORD t=fl&3,cap,room,bad=tls_damage[1];BYTE*b;int r;
  aa_rx_frames++;
  if(ch>=AA_CHANNELS){aa_bad_channel++;b=NULL;cap=0;}
  else{
   b=ch==3?vid_msg:ch_msg[ch];cap=ch==3?VID_CAP:sizeof(ch_msg[0]);
-  if(t==AA_FIRST||t==AA_BULK){ch_len[ch]=0;ch_trunc[ch]=0;}
+  if(t==AA_FIRST||t==AA_BULK)ch_len[ch]=ch_trunc[ch]=ch_bad[ch]=0;
  }
  if(fl&AA_ENC){
   /* every encrypted frame, any channel, in order: keeps the TLS sequence. Decrypted straight to its place. */
@@ -226,8 +241,9 @@ static void aa_frame(DWORD ch,DWORD fl,const BYTE*p,DWORD n){
    if(r!=TLS_WANT_READ){aa_dec_err++;aa_dec_rc=(DWORD)r;aa_stop_reason=8;return;}
    break;
   }
+  if(tls_damage[1]!=bad){if(b)ch_bad[ch]=1;if(++dmg_run>=DMG_MAX){aa_stop_reason=8;return;}}else dmg_run=0;      /* one after the other: that is no damage, the two sides are apart */
  }else if(b){room=cap-ch_len[ch];if(n>room){ch_trunc[ch]=1;n=room;}mcopy(b+ch_len[ch],p,n);ch_len[ch]+=n;}
- if((t==AA_LAST||t==AA_BULK)&&b)aa_message(ch,fl);
+ if((t==AA_LAST||t==AA_BULK)&&b){if(ch_bad[ch])aa_damaged(ch,fl);else aa_message(ch,fl);}
 }
 static void sess_parse(void){
  DWORD off=0,fl,hdr,size;
@@ -243,32 +259,31 @@ static void sess_parse(void){
 
 static void tln_snap(void){
  DWORD*e;if(tln_n>=TLN_MAX)return;
- e=tln[tln_n++];e[0]=GetTickCount()-aa_t0;e[1]=aa_rx_bytes;e[2]=media_msgs[3];e[3]=acks;e[4]=live_behind();e[5]=vid_held;e[6]=hl_retx;e[7]=hl_crc_err;
+ e=tln[tln_n++];e[0]=GetTickCount()-aa_t0;e[1]=aa_rx_bytes;e[2]=media_msgs[3];e[3]=acks;e[4]=live_behind();e[5]=vid_held;e[6]=tls_damage[0]-dmg_base[0];e[7]=dmg_msgs;
  e[8]=tm_ms[TM_RECV];e[9]=tm_ms[TM_SEND];e[10]=tm_ms[TM_TLS];e[11]=tm_ms[TM_VIDEO];e[12]=tm_ms[TM_SLEEP];
 }
 static void aa_session(void){
  DWORD t0=GetTickCount(),now,r,last_rx=t0,before,i,k,work_t=t0,miss=0;aa_t0=t0;bye_ack=0;tm_reset();
  add(L"\r\n=== AA SESSION ===\r\n");
- cache_query(5|16);live_geom=1;                       /* cache maintenance, page buffers, relay mode; full screen 800x480 */
- field(L"USB buffer mode accepted: ",cache_info[1]);checkpoint();
+ live_geom=1;for(i=0;i<3;i++)dmg_base[i]=tls_damage[i];                       /* full screen 800x480 */
  log_hold=1;car_session_begin();
  sess_parse();tx_flush();
  while(!aa_stop_reason){
   now=GetTickCount();
-  if((DWORD)(now-last_rx)>(vid_first_ms?AA_QUIET_MS:AA_QUIET_FIRST_MS)){aa_stop_reason=11;break;}
+  if((DWORD)(now-last_rx)>(vid_first_ms?AA_QUIET_MS:sd_resp?AA_QUIET_FIRST_MS:AA_QUIET_ASK_MS)){aa_stop_reason=11;break;}
   car_tick();if(aa_stop_reason)break;
   if(sd_resp&&(DWORD)(now-ping_last)>=1000){BYTE o[16];DWORD lo,hi,p;ping_last=now;mul64(now,1000,&lo,&hi);
    o[0]=0x08;p=pv64(o,1,lo,hi);if(sess_send(0,0,0x000b,o,p))ping_sent++;}
   if((DWORD)(now-tln_last)>=5000){tln_last=now;tln_snap();}
   live_pump();vid_ack();tx_flush();if(aa_stop_reason)break;
-  before=hl_delivered;r=hl_pump();
-  if(r==0xffffffffUL){aa_stop_reason=7;break;}
+  before=us_delivered;r=us_pump();
+  if(r==0xffffffffUL||r==163){aa_stop_reason=7;break;}
   if(r==168){aa_detached=1;aa_stop_reason=5;}
   if(r==161&&++rx_lost>=100){aa_stop_reason=12;break;}      /* accessory no longer bound */
-  if(hl_delivered!=before){aa_rx_bytes+=hl_delivered-before;last_rx=rx_seen=GetTickCount();miss=0;}
+  if(us_delivered!=before){aa_rx_bytes+=us_delivered-before;last_rx=rx_seen=GetTickCount();miss=0;}
   /* always look: bytes may also have come in while something was being sent */
   if(stream_len>=4&&!aa_stop_reason){sess_parse();tx_flush();}
-  if(hl_delivered!=before){
+  if(us_delivered!=before){
    /* above the player's priority a busy stretch must end: the other programs get their turn every 15 ms */
    if((DWORD)(GetTickCount()-work_t)>=15){tm_in(TM_SLEEP);Sleep(1);tm_out(TM_SLEEP);work_t=GetTickCount();}else Sleep(0);
   }else{tm_in(TM_SLEEP);Sleep((DWORD)(now-last_rx)>1000?5:++miss<=4?1:2);tm_out(TM_SLEEP);work_t=GetTickCount();}
@@ -278,7 +293,7 @@ static void aa_session(void){
  if(sd_resp&&(aa_stop_reason==8||aa_stop_reason==9||aa_stop_reason==11||aa_stop_reason==15||aa_stop_reason==16)){
   BYTE o[4];DWORD why=aa_stop_reason,w0=GetTickCount();
   if(sess_send(0,0,0x000f,o,pf(o,0,1,1))){tx_flush();
-   while(!bye_ack&&(DWORD)(GetTickCount()-w0)<500){aa_stop_reason=0;r=hl_pump();if(r==140)sess_parse();else if(r!=167)break;else Sleep(2);tx_flush();}}
+   while(!bye_ack&&(DWORD)(GetTickCount()-w0)<500){aa_stop_reason=0;r=us_pump();if(r==140)sess_parse();else if(r!=167)break;else Sleep(2);tx_flush();}}
   aa_stop_reason=why;
  }
  tln_snap();aa_session_ms=GetTickCount()-t0;
@@ -298,9 +313,10 @@ static void aa_session(void){
  for(i=0;i<unk_count&&i<16;i++){field(L" channel ",unk_log[i][0]);hf(L" id ",unk_log[i][1]);field(L" length ",unk_log[i][3]);}
  for(i=1;i<AA_CHANNELS;i++)if(media_msgs[i]){add(L"Media messages, channel ");dec(i);field(L": ",media_msgs[i]);}
  checkpoint();
- cache_query(0xffffffffUL);field(L"Cache: STALE reads: ",cache_info[3]);field(L"Cache: LATE reads: ",cache_info[4]);
- hl_report();
- add(L"--- TIMELINE every 5 s (ms, bytes, pictures, ACKs, pictures the player is behind, held loops, retransmits, CRC errors, ms in receive / send / decrypt / picture / sleep) ---\r\n");
+ field(L"Damaged records, only the check value (harmless): ",tls_damage[0]-dmg_base[0]);field(L" wrong bytes in them: ",tls_damage[2]-dmg_base[2]);
+ field(L"Damaged records, content: ",tls_damage[1]-dmg_base[1]);field(L" messages: ",dmg_msgs);
+ us_report();
+ add(L"--- TIMELINE every 5 s (ms, bytes, pictures, ACKs, pictures the player is behind, held loops, damaged check values, damaged messages, ms in receive / send / decrypt / picture / sleep) ---\r\n");
  for(i=0;i<tln_n;i++){for(k=0;k<TLN_N;k++){if(k)add(L" ");dec(tln[i][k]);}nl();if(i%16==15)checkpoint();}
  checkpoint();
  aa_verdict_code=live_fed?7:(start_mask&8)||media_msgs[3]?4:open_mask?3:sd_resp?2:1;
@@ -315,13 +331,14 @@ static void session_reset(void){
  tls_auth_sent=tls_peer_flags=tls_last_error=tls_rx_frames=tls_rx_msgs=tls_rx_tls_msgs=tls_rx_other=0;
  tls_tx_msgs=tls_rx_bytes=tls_polls=tls_detached=tls_fail=tls_after_auth_id=tls_after_auth_flags=tls_after_auth_len=0;
  tls_send_fail=tls_close=tls_verdict_code=0;
- for(i=0;i<AA_CHANNELS;i++){ch_len[i]=ch_trunc[i]=av_session[i]=media_msgs[i]=0;}
+ for(i=0;i<AA_CHANNELS;i++){ch_len[i]=ch_trunc[i]=ch_bad[i]=av_session[i]=media_msgs[i]=0;}
+ dmg_msgs=dmg_run=tls_flights=tls_flight_odd=0;
  aa_rx_frames=aa_rx_msgs=aa_rx_bytes=aa_dec_err=aa_dec_rc=aa_desync=aa_bad_channel=aa_short=0;
  aa_tx_msgs=aa_tx_fail=aa_write_rc=aa_detached=aa_stop_reason=aa_session_ms=0;
  sd_req=sd_resp=open_req=open_mask=setup_mask=start_mask=focus_req=focus_sent=sensor_req=input_bind=0;
  audio_focus=nav_focus=shutdown_req=acks=unk_count=rx_lost=ping_sent=ping_resp=ping_last=0;
  vid_owed=vid_owed_t=vid_held=vid_held_max=vid_first_ms=0;
- txm_n=txm_used=txm_base=tx_batches=0;tls_ov=29;tln_n=tln_last=0;
+ txm_n=txm_used=txm_base=tx_batches=0;tls_ov=21;tln_n=tln_last=0;
  aa_verdict_code=aa_t0=0;live_reset();
 }
 

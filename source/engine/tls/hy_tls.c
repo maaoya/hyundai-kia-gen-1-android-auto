@@ -24,6 +24,8 @@ static struct {
 } g;
 extern int hy_os_random(T8*,T32);
 extern time_t hy_os_time(time_t*);
+extern T32 hy_tolerant,hy_damage[3];                                   /* damage.c */
+int hy_chachapoly_auth_decrypt(mbedtls_chachapoly_context*,size_t,const T8*,const T8*,size_t,const T8*,const T8*,T8*);
 static int entropy(void*p,unsigned char*out,size_t n){(void)p;if(n>0xffffffffU||!hy_os_random(out,(T32)n))return MBEDTLS_ERR_CTR_DRBG_ENTROPY_SOURCE_FAILED;return 0;}
 static T32 write_ring(BYTES*r,const T8*p,T32 n){T32 at,k;if(!r->used)r->head=0;if(n>RING-r->used)n=RING-r->used;at=(r->head+r->used)%RING;k=RING-at;if(k>n)k=n;memcpy(r->data+at,p,k);if(n>k)memcpy(r->data,p+k,n-k);r->used+=n;return n;}
 static T32 read_ring(BYTES*r,T8*p,T32 n){T32 k;if(n>r->used)n=r->used;k=RING-r->head;if(k>n)k=n;memcpy(p,r->data+r->head,k);if(n>k)memcpy(p+k,r->data,n-k);r->head=(r->head+n)%RING;r->used-=n;return n;}
@@ -37,7 +39,7 @@ T32 HYTLS_Close(void){
  if(g.live&&!g.done)use_aes=!use_aes;
  if(g.live){mbedtls_ssl_free(&g.ssl);mbedtls_ssl_config_free(&g.conf);mbedtls_ctr_drbg_free(&g.rng);mbedtls_x509_crt_free(&g.own);mbedtls_x509_crt_free(&g.ca);mbedtls_pk_free(&g.key);mbedtls_memory_buffer_alloc_free();}
  {volatile T8*p=heap.data;T32 n=ARENA;while(n--)*p++=0;}
- memset(&g,0,sizeof(g));return 1;
+ memset(&g,0,sizeof(g));hy_tolerant=0;return 1;
 }
 T32 HYTLS_Open(const HY_TLS_CONFIG*c){
  int rc;static const int light[]={MBEDTLS_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,MBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,0};
@@ -64,17 +66,19 @@ T32 HYTLS_Open(const HY_TLS_CONFIG*c){
  rc=mbedtls_ssl_conf_own_cert(&g.conf,&g.own,&g.key);if(rc)goto fail;
  rc=mbedtls_ssl_setup(&g.ssl,&g.conf);if(rc)goto fail;
  if(c->peer_name&&c->peer_name[0]){rc=mbedtls_ssl_set_hostname(&g.ssl,c->peer_name);if(rc)goto fail;}
- mbedtls_ssl_set_bio(&g.ssl,0,send_tls,recv_tls,0);return 1;
+ mbedtls_ssl_set_bio(&g.ssl,0,send_tls,recv_tls,0);hy_tolerant=1;return 1;
  fail:HYTLS_Close();g.error=rc;return 0;
 }
 T32 HYTLS_Feed(const T8*p,T32 n){if(!g.live||g.error||!p||n>RING)return 0;return write_ring(&g.in,p,n);}
 T32 HYTLS_Drain(T8*p,T32 n){if(!g.live||!p)return 0;return read_ring(&g.out,p,n);}
-int HYTLS_Step(void){int rc;if(!g.live||g.error)return -1;if(g.done)return 0;rc=mbedtls_ssl_handshake(&g.ssl);if(!rc)g.done=1;return remember(rc);}
+int HYTLS_Step(void){int rc;if(!g.live||g.error)return -1;if(g.done)return 0;rc=mbedtls_ssl_handshake(&g.ssl);if(!rc){g.done=1;hy_tolerant=2;}return remember(rc);}
 int HYTLS_Write(const T8*p,T32 n){if(!g.live||g.error||!g.done||!p||n>16384)return -1;return remember(mbedtls_ssl_write(&g.ssl,p,n));}
 int HYTLS_Read(T8*p,T32 n){if(!g.live||g.error||!g.done||!p||!n||n>16384)return -1;return remember(mbedtls_ssl_read(&g.ssl,p,n));}
 T32 HYTLS_HandshakeDone(void){return g.live&&g.done&&!g.error;}
 T32 HYTLS_PeerFlags(void){return g.live?mbedtls_ssl_get_verify_result(&g.ssl):0xffffffffU;}
 int HYTLS_LastError(void){return g.error;}
+/* Three counters since the program started, see damage.c. The address stays the same. */
+const T32*HYTLS_Damage(void){return hy_damage;}
 /* RFC 8439, section 2.8.2 */
 static T32 cp_test(void){
  static const char text[]="Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
@@ -88,6 +92,15 @@ static T32 cp_test(void){
  if(!rc)rc=mbedtls_chachapoly_auth_decrypt(&c,114,iv,aad,12,tag,out,back);
  if(!rc&&memcmp(back,text,114))rc=-1;
  out[5]^=1;if(!rc&&!mbedtls_chachapoly_auth_decrypt(&c,114,iv,aad,12,tag,out,back))rc=-1;      /* a changed byte must be refused */
+ /* damage.c: a changed content is refused by default and in the handshake, let through and counted afterwards ... */
+ {T32 keep=hy_tolerant,n[3];memcpy(n,hy_damage,sizeof(n));
+  for(i=0;i<3&&!rc;i++){hy_tolerant=i;if(!hy_chachapoly_auth_decrypt(&c,114,iv,aad,12,tag,out,back)!=(i==2))rc=-1;}
+  if(hy_damage[0]!=n[0]||hy_damage[1]!=n[1]+1)rc=-1;
+  /* ... a single wrong byte of the check value is refused by default only, and the content is right */
+  out[5]^=1;tag[13]^=0x40;
+  for(i=0;i<3&&!rc;i++){hy_tolerant=i;memset(back,0,114);if(!hy_chachapoly_auth_decrypt(&c,114,iv,aad,12,tag,out,back)!=(i>0)||(i&&memcmp(back,text,114)))rc=-1;}
+  if(hy_damage[0]!=n[0]+2||hy_damage[2]!=n[2]+2)rc=-1;
+  hy_tolerant=keep;memcpy(hy_damage,n,sizeof(n));}
  mbedtls_chachapoly_free(&c);return !rc;
 }
 T32 HYTLS_SelfTest(void){
