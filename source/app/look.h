@@ -92,8 +92,8 @@ static void look_page(const WCHAR *title, BOOL bar) {
     }
     if (title) look_text(title, 0, LOOK_TITLE_Y, 800, F_TITLE, LOOK_BLUE);
 }
-static void look_bar_at(int i, int n, RECT *r) { static const short at[4][4] = {{0}, {4, 796}, {4, 403, 796}, {4, 270, 536, 796}}; r->left = at[n][i]; r->right = at[n][i + 1]; r->top = 416; r->bottom = 466; }
-/* Button i of n in the bar at the bottom (n = 1 to 3). */
+static void look_bar_at(int i, int n, RECT *r) { static const short at[5][5] = {{0}, {4, 796}, {4, 403, 796}, {4, 270, 536, 796}, {4, 203, 402, 601, 796}}; r->left = at[n][i]; r->right = at[n][i + 1]; r->top = 416; r->bottom = 466; }
+/* Button i of n in the bar at the bottom (n = 1 to 4). */
 static void look_bar(int i, int n, const WCHAR *label, BOOL down) {
     RECT r; look_bar_at(i, n, &r);
     if (down) look_face(r.left, 416, r.right - r.left, 50, ROWS(S_BAR_DOWN), i > 0, i < n - 1, 0x9CA6C6, 70); else look_face(r.left, 416, r.right - r.left, 50, ROWS(S_BAR), i > 0, i < n - 1, 0x6A76A0, 60);

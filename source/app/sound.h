@@ -14,7 +14,7 @@ static DWORD snd_start, snd_user, snd_radio, snd_set, snd_gone, seen_play; stati
 static void lisa_msg(DWORD from, DWORD cmd, LONG v) { PostMessageW(FindWindowW(L"LISA", NULL), 0x8064, from << 16 | cmd, v); }
 static LONG ago(DWORD t) { return (LONG)(GetTickCount() - t); }             /* signed: the engine may have written its time a moment after ours was read */
 static BOOL phone_on(void) { return ctl->state == CAR_LIVE && ago(ctl->beat) < 8000; }
-static void phone_key(DWORD k) { ctl->key = k; ctl->key_n++; say("key for the phone "); num(k); flush(); }      /* 65537 = its music page, 87 / 88 = next / previous */
+static void phone_key(DWORD k) { ctl->key = k; ctl->key_n++; say("key for the phone "); num(k); flush(); }      /* 87 / 88 = next / previous song */
 static void set_source(int s) { say("audio source "); num(source()); s8(" -> "); num(s); flush(); lisa_msg(0, 0xF00F, s); snd_set = GetTickCount() | 1; }
 static void sound_is(char c) {
     HANDLE h; DWORD n; ctl->phone_first = c == SND_PHONE; if (c == sound) return;

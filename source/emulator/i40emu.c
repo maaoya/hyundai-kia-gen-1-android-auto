@@ -467,11 +467,11 @@ static double st_t[32]; static int st_v[32], st_n, st_i;   /* scripted car statu
 volatile int status_now = -1;                         /* set from the live window's control file */
 static void micom_status(int v)                       /* 8353 = one status signal changed: number, on/off */
 {
-    static const u8 bit[6] = { 0x80, 0x40, 0x20, 0x10, 8, 1 }; u8 d[5] = {0};
+    static const u8 bit[8] = { 0x80, 0x40, 0x20, 0x10, 8, 0, 0, 1 }; u8 d[5] = {0};      /* 1: lights on, 3: reverse gear, 7: light sensor, on = day */
     if (v & 0x40000) { u8 p[8] = { v & 0xff }; micom_send(0x84e0, p, 8, 0); return; }   /* 0x400SS: parking system state SS, 2 = rear camera on, 0 = off (car type 42 uses this, not the reverse signal alone) */
     if (v & 0x20000) { d[0] = v & 0xff; micom_send(0x8352, d, 1, 0); return; }   /* 0x200AA: ignition (ACC) event, 1 = on, 0 = off */
     if (v & 0x10000) { d[0] = v >> 8 & 0xff; d[1] = v & 0xff; micom_send(0x8310, d, 2, 0); return; }   /* 0x1SSVV: volume of source SS is now VV */
-    for (int i = 0; i < 6; i++) if ((v ^ mc_status) & bit[i]) { d[0] = i; d[1] = !!(v & bit[i]); micom_send(0x8353, d, 2, 0); }
+    for (int i = 0; i < 8; i++) if ((v ^ mc_status) & bit[i]) { d[0] = i; d[1] = !!(v & bit[i]); micom_send(0x8353, d, 2, 0); }
     mc_status = v;
 }
 /* The controller's safety timer: command 0181 n = restart the radio if nothing more is heard for n seconds, 0 = off. */

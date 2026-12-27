@@ -88,6 +88,7 @@ static void car_tick(void){
  if(ctl->cmd_end!=car_end_seen){car_end_seen=ctl->cmd_end;car_ending=1;aa_stop_reason=15;return;}
  if(((ctl->video_30!=0)!=(sd_30!=0)||(ctl->no_music!=0)!=(sd_nomus!=0))&&sd_resp){aa_stop_reason=16;return;}        /* 60 / 30 pictures, music: announced at the start of a session */
  car_prio();
+ if(night_asked&&(ctl->night!=0)!=(night_sent!=0))sensor_event(10);
  if(!want)car_pl_fail=car_user=0;
  if(ctl->go_maps!=car_map_seen){car_map_seen=ctl->go_maps;if(car_map_due!=1){car_map_due=2;car_map_t=now;}}
  if(car_map_due==1&&live_idr_seen){car_map_due=2;car_map_t=now+700;}                /* first picture of the session: the phone's screen is just being built */

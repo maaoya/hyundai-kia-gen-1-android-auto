@@ -127,12 +127,11 @@ static DWORD sd_audio(BYTE*o,DWORD p,DWORD ch,DWORD type,DWORD rate,DWORD chans)
 }
 #define KEY_NAVIGATION 65538UL                                           /* opens the phone's map application, full screen */
 #define KEY_ASSISTANT 84UL                                               /* the voice button: the Assistant listens */
-#define KEY_MEDIA 65537UL                                                /* opens the phone's music page */
 static DWORD sd_nomus;
 static DWORD sd_build(BYTE*o){
  BYTE a[96],b[64],c[32];DWORD p=0,na,nb,nc;
  nc=pf(c,0,1,800);nc=pf(c,nc,2,480);                              /* TouchConfig */
- nb=pf(b,0,1,KEY_NAVIGATION);nb=pf(b,nb,1,KEY_ASSISTANT);nb=pf(b,nb,1,KEY_MEDIA);nb=pf(b,nb,1,87);nb=pf(b,nb,1,88);nb=pm(b,nb,2,c,nc);                  /* InputChannel: supported_keycodes, touch_screen_config */
+ nb=pf(b,0,1,KEY_NAVIGATION);nb=pf(b,nb,1,KEY_ASSISTANT);nb=pf(b,nb,1,87);nb=pf(b,nb,1,88);nb=pm(b,nb,2,c,nc);                  /* InputChannel: supported_keycodes, touch_screen_config */
  na=pf(a,0,1,1);na=pm(a,na,4,b,nb);p=pm(o,p,1,a,na);
  nc=pf(c,0,1,13);nb=pm(b,0,1,c,nc);nc=pf(c,0,1,10);nb=pm(b,nb,1,c,nc);   /* DRIVING_STATUS, NIGHT_DATA */
  na=pf(a,0,1,2);na=pm(a,na,2,b,nb);p=pm(o,p,1,a,na);
@@ -165,10 +164,14 @@ static void control_msg(DWORD id,const BYTE*b,DWORD n){
  else if(id==0x0012){audio_focus++;pb_get(b,n,1,&v);send_status(0,0,0x0013,1,au_focus(v));}
  else unknown(0,id,0,n);
 }
+static DWORD night_asked,night_sent;                                       /* the phone wants to know about day and night; what it was told last */
 static void sensor_event(DWORD type){
- BYTE o[16],c[8];DWORD nc=pf(c,0,1,0);
- if(type==13)sess_send(2,0,0x8003,o,pm(o,0,13,c,nc));                      /* driving status 0 */
- else if(type==10)sess_send(2,0,0x8003,o,pm(o,0,10,c,nc));                 /* night false */
+ BYTE o[16],c[8];
+ if(type==13)sess_send(2,0,0x8003,o,pm(o,0,13,c,pf(c,0,1,0)));             /* driving status 0 */
+ else if(type==10){
+  night_asked=1;night_sent=ctl&&ctl->night;sess_send(2,0,0x8003,o,pm(o,0,10,c,pf(c,0,1,night_sent)));
+  add(night_sent?L"Night":L"Day");field(L" for the phone, ms ",GetTickCount()-aa_t0);
+ }
 }
 /* mode 1 = projected (picture wanted), 2 = native (radio screen: the phone stops the video, the session stays) */
 static void video_focus_send(DWORD mode,DWORD unsolicited){BYTE o[8];DWORD p=pf(o,0,1,mode);p=pf(o,p,2,unsolicited);if(sess_send(3,0,0x8008,o,p))focus_sent++;}
@@ -339,7 +342,7 @@ static void session_reset(void){
  dmg_msgs=dmg_run=tls_flights=tls_flight_odd=0;
  aa_rx_frames=aa_rx_msgs=aa_rx_bytes=aa_dec_err=aa_dec_rc=aa_desync=aa_bad_channel=aa_short=0;
  aa_tx_msgs=aa_tx_fail=aa_write_rc=aa_detached=aa_stop_reason=aa_session_ms=0;
- sd_req=sd_resp=open_req=open_mask=setup_mask=start_mask=focus_req=focus_sent=sensor_req=input_bind=0;
+ sd_req=sd_resp=open_req=open_mask=setup_mask=start_mask=focus_req=focus_sent=sensor_req=input_bind=night_asked=0;
  audio_focus=nav_focus=shutdown_req=acks=unk_count=rx_lost=ping_sent=ping_resp=ping_last=0;
  vid_owed=vid_owed_t=vid_held=vid_held_max=vid_first_ms=0;
  txm_n=txm_used=txm_base=tx_batches=0;tls_ov=21;tln_n=tln_last=0;

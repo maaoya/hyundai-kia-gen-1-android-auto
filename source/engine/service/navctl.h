@@ -24,8 +24,9 @@ typedef struct {
  volatile DWORD assist;              /* launcher: counter - voice button on the steering wheel: open the phone's Assistant */
  volatile DWORD play;                /* service: counter - music comes from the phone while the radio plays FM, AM or AUX: the launcher switches the source */
  volatile DWORD phone_first;         /* launcher: 1 = music that the phone starts by itself right after connecting may take over from the radio */
- volatile DWORD key,key_n;           /* launcher: a button for the phone (65537 music page, 87 / 88 next / previous), and its counter */
+ volatile DWORD key,key_n;           /* launcher: a button for the phone (87 / 88 next / previous song), and its counter */
  volatile DWORD no_music;            /* launcher: 1 = the phone plays its music itself, the radio does not offer to */
- DWORD reserved[10];
+ volatile DWORD night;               /* launcher: 1 = dark outside: the phone shows its map in the colours for the night */
+ DWORD reserved[9];
 } NAVCTL;
 #endif

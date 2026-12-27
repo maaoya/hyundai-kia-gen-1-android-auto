@@ -8,8 +8,8 @@ What it is
   Nothing has to be installed on the phone: the radio talks straight to the
   phone's own Android Auto over the USB cable.
   Maps, Google Assistant, and music, news and podcasts from the phone's
-  Android Auto play through the car. Phone calls stay with the radio, over
-  Bluetooth as before.
+  Android Auto play through the car. The sound of phone calls goes over
+  Bluetooth as before. The map turns dark at night by itself.
 
 What happens to Hyundai's navigation
   Its files are not changed, replaced or deleted.
@@ -77,9 +77,9 @@ Android Auto head unit projects. Google can block it at any time.
    - After that it connects by itself when the radio starts with the phone
      plugged in. If a start went wrong, it waits for the MAP button once.
    - MAP: straight to Android Auto with Google Maps. INFO does the same.
-   - NAV: always the main screen of the app. "Map" and "Music" open these
-     pages of Android Auto. Below them: "Radio off" or "Radio on", "Connect" or
-     "Disconnect", and "Settings".
+   - NAV: always the main screen of the app. While the phone is connected, its
+     buttons are "Show map", "Radio off" or "Radio on", "Disconnect" and
+     "Settings".
    - RADIO, MEDIA, PHONE and SETUP open the radio's own screens.
    - The arrow at the top right goes back.
    - Music or news: start it on the Android Auto screen. FM goes silent by
@@ -95,6 +95,12 @@ Android Auto head unit projects. Google can block it at any time.
    - Phone calls: Android Auto never sends the voice of a call through the
      cable. Pair the phone with the radio once by Bluetooth: SETUP, Bluetooth,
      Search for Bluetooth devices.
+     When somebody calls while Android Auto is on the screen, it stays there
+     and shows the call. PHONE answers the call and opens Hyundai's call page.
+     On all other screens, Hyundai's call page opens by itself.
+   - Day and night: the map follows the radio's own setting. To choose yourself:
+     SETUP, Display, "Map mode" (Auto, Day or Night), then OK. If the map does
+     not follow, look at the day and night setting of Android Auto on the phone.
 
    SETTINGS (NAV, then "Settings"; "About" is there, too)
    - Hyundai navigation (off): when on, it starts with the radio, and MAP opens
