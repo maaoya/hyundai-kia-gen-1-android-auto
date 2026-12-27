@@ -25,7 +25,9 @@ service\  -> HyundaiDiag103.exe (build_service.py)
     (Google Assistant): 16 kHz mono from the radio's wave input 1.
   - Music from the phone is heard only while the radio's audio source is Bluetooth. When music arrives during FM, AM or AUX, the engine
     asks the app to switch the source (NAVCTL.play, see app\sound.h). When the source leaves Bluetooth, the phone is told to pause.
+    With NAVCTL.no_music (a switch in the app's settings) the music channel is not offered: the phone plays its music itself.
   - The voice button of the steering wheel is sent to the phone as key 84 (NAVCTL.assist): it opens the Assistant.
+  - Other keys from the app (NAVCTL.key): 65537 opens the phone's music page, 87 and 88 are the next and the previous song.
   - Google Maps is opened on the phone (key 65538) when the connection starts and each time MAP is pressed.
   - Data is decrypted in place and written straight into the player's ring buffer; frames are parsed without a copy.
   - The answer to a picture is held back while the player is more than 3 pictures behind (400 ms at most), so that the phone skips
@@ -44,7 +46,8 @@ tls\  -> HyundaiTLS15.dll (build_tls.py), Mbed TLS 3.6
   - ChaCha20-Poly1305 with 32-bit code of our own is preferred: the lightest cipher the phone accepts.
   - Random numbers from CeGenRandom, no second check of the key pair, faster big-number code: shorter connection time.
 
-NOT MODIFIED: HyundaiPlay103.exe (player, uses the radio's own decoder) of release 0.7.1.
+HyundaiPlay103.exe (player, uses the radio's own decoder) is release 0.7.1 with one instruction changed (patch_player.py): a finger
+held on the top left corner does not close the picture any more. The NAV button opens the app's main screen instead.
 
 The folder app is the app itself (Herbert.exe) and its setup program, written for this project, GPL-3.0.
 emulator\phone\playstub.c is the stand-in for the player; it is for the emulator only and never goes into the car.

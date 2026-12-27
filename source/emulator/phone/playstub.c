@@ -5,7 +5,7 @@
 #include "live103.h"
 #include "navctl.h"
 HANDLE CreateDIBSection(HDC, const void *, UINT, void **, HANDLE, DWORD); BOOL DestroyWindow(HWND); void PostQuitMessage(int);
-static LIVE *live; static NAVCTL *ctl; static HWND win; static HDC mem; static void *bits; static BOOL waiting, down, held, any; static DWORD down_t, move_t, down_x, down_y;
+static LIVE *live; static NAVCTL *ctl; static HWND win; static HDC mem; static void *bits; static BOOL waiting, down, any; static DWORD move_t, down_x, down_y;
 /* the emulator's direct call to the PC, see host_call in ehci.h */
 static DWORD host(DWORD what, void *p, DWORD n) {
     register DWORD v0 __asm__("$2") = 0, a0 __asm__("$4") = what, a1 __asm__("$5") = (DWORD)p, a2 __asm__("$6") = n;
@@ -16,7 +16,6 @@ static void tick(void) {
     const BYTE *p; DWORD n, fl, now = GetTickCount(), why = 0, ask[2] = {0, 0}; int k;
     live->play_beat = now;
     if (ctl && !ctl->want_visible) why = 6; else if (live->diag_state == 2) why = 2; else if (live_silent(now, live->diag_beat, 15000)) why = 3;
-    if (held && now - down_t >= 2000) { if (ctl) ctl->menu_player++; live->play_state = 2; why = 5; }
     if (why) { live->closed_ms = now - live->diag_beat; live->closed_by = why; DestroyWindow(win); return; }
     for (k = 0; k < 30 && (n = live_peek(live, &p, &fl)) != 0; k++) { pass(1, (BYTE *)p - 8, live_pad(n)); live_next(live, n); live->au_fed++; live->last_feed_tick = now; }
     if (waiting && host(0, NULL, 0) >= 800 * 480 * 2) { pass(2, bits, 800 * 480 * 2); HDC dc = GetDC(win); BitBlt(dc, 0, 0, 800, 480, mem, 0, 0, 0x00CC0020); ReleaseDC(win, dc); waiting = FALSE; any = TRUE; }
@@ -27,9 +26,9 @@ static LRESULT proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     if (m == 0x113) { tick(); return 0; }
     if (m == 0x0F) { PAINTSTRUCT ps; HDC dc = BeginPaint(w, &ps); BitBlt(dc, 0, 0, 800, 480, mem, 0, 0, any ? 0x00CC0020 : 0x42); EndPaint(w, &ps); return 0; }
     if (m == 0x14) return 1;
-    if (m == 0x201) { down = TRUE; held = x < 60 && y < 60; down_t = now; down_x = x; down_y = y; live_touch_put(live, 0, x, y, now); return 0; }
+    if (m == 0x201) { down = TRUE; down_x = x; down_y = y; live_touch_put(live, 0, x, y, now); return 0; }
     if (m == 0x200 && down && now - move_t >= 30) { move_t = now; live_touch_put(live, 2, x, y, now); return 0; }
-    if (m == 0x202 && down) { down = held = FALSE; live_touch_put(live, 1, x, y, now); return 0; }
+    if (m == 0x202 && down) { down = FALSE; live_touch_put(live, 1, x, y, now); return 0; }
     if (m == 0x02) { PostQuitMessage(0); return 0; }
     return DefWindowProcW(w, m, wp, lp);
 }

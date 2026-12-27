@@ -39,13 +39,13 @@ To download everything, press the green **Code** button at the top of this page,
 
 ### The app
 
-- The **MAP** button of the radio opens Google Maps from your phone, with touch and spoken directions.
+- The **MAP** button of the radio opens Google Maps from your phone, with touch and spoken directions. The **NAV** button opens the app's main screen, with the map, music, **Radio off** and the settings.
 - **Nothing has to be installed on the phone.** The radio talks straight to the Android Auto that is already there, over the USB cable, like a new car does.
 - **Music, news and podcasts** from Android Auto play through the car. FM goes silent by itself, and the **RADIO** button brings it back.
 - The **voice button on the steering wheel** opens Google Assistant while the phone is connected. Otherwise it is Hyundai's voice control, as before.
 - Phone calls stay with the radio, over Bluetooth as before.
 - It is a normal Windows CE program that runs beside Hyundai's software. No Hyundai file is changed, replaced or deleted.
-- While the phone is connected, Hyundai's navigation is closed to give Google Maps more power. It is back at the next start of the radio.
+- Hyundai's navigation is closed after the start of the radio, and Google Maps takes its place. Its files stay on the radio, and you can switch it on again in the settings of the app.
 - You can remove it again with the same USB stick.
 
 ### Which radio
@@ -133,17 +133,30 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
 - **"No phone connected":** use another cable (many cables only charge), use the USB socket that the radio reads music from, and plug the phone in again.
 - **It stays at "Connecting to your phone":** unlock the phone and look at its screen. Android Auto may be waiting for an answer there.
 - **The setup does not find the picture decoder:** copy `NK_ActiveSync\NK.bin` from an official Hyundai update next to `Setup.exe` on the stick and try again. Normally the radio already has this file.
-- **The clock of the radio is wrong:** start the radio once without the phone. Hyundai's navigation may be what sets the clock.
+- **The clock of the radio is wrong:** Hyundai's navigation may be what sets it. Press **NAV**, touch **Settings**, switch **Hyundai navigation** on and start the radio once without the phone.
 
 </details>
 
 ### Everyday use
 
 - Start the radio with the phone plugged in and it connects by itself.
-- **MAP**, **NAV** and **INFO** open Google Maps. **RADIO**, **MEDIA**, **PHONE** and **SETUP** open the radio's own screens.
-- Start music or news on the Android Auto screen and FM goes silent. Press **RADIO** to hear FM again; the phone's music pauses. If a CD or a USB stick is playing, press **RADIO** first.
-- Hold the top left corner of the map for 2 seconds to open the menu of the app. **Radio off** silences the radio and stays that way after a restart, until you press **RADIO** or touch **Radio on**. While the radio starts, FM can be heard for a few seconds.
+- **MAP** goes straight to Android Auto with Google Maps. **INFO** does the same.
+- **NAV** always opens the main screen of the app: **Map** and **Music** open these pages of Android Auto, and below them are **Radio off** / **Radio on**, **Connect** / **Disconnect** and **Settings**.
+- **RADIO**, **MEDIA**, **PHONE** and **SETUP** open the radio's own screens.
+- Start music or news on the Android Auto screen and FM goes silent. Press **RADIO** to hear FM again; the phone's music pauses. If a CD or a USB stick is playing, press **RADIO** first. While the phone's music plays, next and previous on the steering wheel change the song.
+- **Radio off** on the main screen silences the radio, with or without a phone. It stays that way after a restart, until you press **RADIO** or touch **Radio on**. While the radio starts, FM can be heard for a few seconds.
 - Press the voice button on the steering wheel to talk to Google Assistant.
+- The voice of a phone call never goes through the cable; Android Auto always uses Bluetooth for it. Pair the phone with the radio once: **SETUP**, **Bluetooth**, **Search for Bluetooth devices**.
+
+**Settings** on the main screen has an **About** page and these switches:
+
+| Switch | At first | What it does |
+|---|---|---|
+| Hyundai navigation | Off | On: Hyundai's own navigation starts with the radio, and **MAP** opens it while no phone is connected. Works from the next start of the radio |
+| Music from Android Auto | On | Off: the phone plays its music itself or over Bluetooth. Android Auto connects again for a moment when you change it |
+| Google on the voice button | On | Off: the voice button is always Hyundai's voice control |
+| Connect when the radio starts | On | Off: the app connects when you press **MAP** or **NAV** |
+| Open when the phone connects | Off | On: Android Auto comes on the screen by itself |
 
 ### Update or remove it
 

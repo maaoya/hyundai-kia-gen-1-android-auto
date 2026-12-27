@@ -11,6 +11,7 @@ static DWORD WINAPI rx(void *p) {
     int k = (int)(size_t)p; static char tmp[3][65536];
     for (;;) {
         struct sockaddr_in a = {0}; int one = 1, n; SOCKET s = socket(AF_INET, SOCK_STREAM, 0); a.sin_family = AF_INET; a.sin_port = htons((u_short)c[k].port); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        SetHandleInformation((HANDLE)s, HANDLE_FLAG_INHERIT, 0);            /* the copy that takes over when the radio restarts (win.c) opens its own */
         if (connect(s, (struct sockaddr *)&a, sizeof a)) { closesocket(s); Sleep(300); continue; }
         setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (char *)&one, sizeof one); c[k].iw = c[k].ir = 0; c[k].or = c[k].ow; c[k].s = s; c[k].up = 1;
         while ((n = recv(s, tmp[k], sizeof tmp[k], 0)) > 0) {

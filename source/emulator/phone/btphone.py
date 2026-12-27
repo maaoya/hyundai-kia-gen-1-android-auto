@@ -1,12 +1,13 @@
 """The Bluetooth chip of the emulated radio and a phone behind it that plays music. The radio's own Bluetooth software (Blue.exe) runs unchanged:
-it starts the chip, pairs with the phone, asks for the songs and shows them on its own music screen.
+it starts the chip, pairs with the phone, asks for the songs and shows them on its own music screen, and takes over the phone book.
 usage: btphone.py [--port 5399] [--real] [--control file] [--songs file] [--adb adb.exe] [--name text] [--new] [--log]
   without --real   a test phone with the songs below, or those of --songs: a text file, one song per line: title | artist | album | seconds
   --real           the songs of the Android phone on this PC's cable, as they are playing now: title, artist, album, length, position,
                    play and pause, and the radio's buttons work on the phone (needs adb, allowed on the phone). The sound stays on the phone.
                    Like a car, the radio says "play" when it opens its music screen. Bluetooth must be on in the phone for the length.
   --control        a text file to which commands are appended while it runs: next, prev, play, pause, seek N, song N, connect, disconnect,
-                   nopos (the phone says it does not know the position), pos, title TEXT, ring (somebody calls), hangup
+                   nopos (the phone says it does not know the position), pos, title TEXT, ring NUMBER (somebody calls), hangup
+  --book           a text file with the phone book, one contact per line: name | number | number ...  (without it: the one below, never the real phone's)
   --new            the radio does not know the phone yet; it does not try to connect by itself
   --log            every message of the chip
 Start it first, then the emulator with I40_BT=5399 in the environment. Nothing of this uses the PC's own Bluetooth: the chip in the radio is a
@@ -16,7 +17,7 @@ Layers, from the serial line up:  Bcsp (CSR's serial protocol) - Chip (start-up 
 hands-free, AVDTP for the sound, AVCTP/AVRCP for the songs)."""
 import argparse, os, re, select, socket, struct, subprocess, sys, threading, time
 from pathlib import Path
-ap = argparse.ArgumentParser(); ap.add_argument("--port", type=int, default=5399); ap.add_argument("--real", action="store_true"); ap.add_argument("--control"); ap.add_argument("--songs"); ap.add_argument("--adb", default="adb"); ap.add_argument("--name", default="Test phone"); ap.add_argument("--new", action="store_true"); ap.add_argument("--log", action="store_true")
+ap = argparse.ArgumentParser(); ap.add_argument("--port", type=int, default=5399); ap.add_argument("--real", action="store_true"); ap.add_argument("--control"); ap.add_argument("--songs"); ap.add_argument("--book"); ap.add_argument("--adb", default="adb"); ap.add_argument("--name", default="Test phone"); ap.add_argument("--new", action="store_true"); ap.add_argument("--log", action="store_true")
 T0 = time.time(); now = time.monotonic
 def say(*a): print(f"{time.time() - T0:8.2f}", *a, flush=True)
 def dbg(*a):
@@ -24,6 +25,9 @@ def dbg(*a):
 P = struct.pack; U = struct.unpack_from
 SONGS = [("نسم علينا الهوى", "فيروز", "أجمل أغاني فيروز", 221), ("أنت عمري", "أم كلثوم", "روائع أم كلثوم", 3541), ("Blinding Lights", "The Weeknd", "After Hours", 200),
          ("حبيبي يا نور العين (Remix 2024)", "عمرو دياب", "نور العين", 298), ("سوف أحكي لك حكاية طويلة جدا عن مدينة بعيدة", "فرقة الاختبار", "ألبوم", 65), ("Für Elise – Ünïcödé", "Beethoven", "Klassik", 178)]
+BOOK = [("أمي", "0700000001"), ("محمد علي", "0700000002", "080000002"), ("فاطمة الزهراء", "0700000003"), ("عبد الرحمن بن خالد عبد العزيز", "0700000004"), ("يوسف 2", "0700000005"), ("خالد (العمل)", "0700000006"),
+        ("Anna Svensson", "0700000007"), ("Åsa Öberg", "0700000008"), ("Pizza Roma", "0700000009"), ("لؤي", "0700000010"), ("هدى جمال", "0700000011"), ("Omar عمر", "0700000012")]      # invented numbers
+CALLS = {"ich": [1, 6, 3], "och": [0, 10, 7], "mch": [2, 1]}                      # who of them has called, was called, was missed; the newest first
 PHONE = bytes.fromhex("5A3C2B1A1200"); RADIO = bytes.fromhex("443322110000")      # Bluetooth addresses, last byte first; invented
 
 class Bcsp:
@@ -209,14 +213,15 @@ RECORDS = [record(0x10001, [0x110a], [L2(0x19), [ID(0x19), N16(0x102)]], [[ID(0x
            record(0x10002, [0x110c], [L2(0x17), [ID(0x17), N16(0x103)]], [[ID(0x110e), N16(0x104)]], "AV Remote Control Target", [(0x311, N16(1))]),
            record(0x10003, [0x110e, 0x110f], [L2(0x17), [ID(0x17), N16(0x103)]], [[ID(0x110e), N16(0x104)]], "AV Remote Control", [(0x311, N16(2))]),
            record(0x10004, [0x111f, 0x1203], [L2(3)[:1], [ID(3), ("u8", 3)]], [[ID(0x111e), N16(0x106)]], "Voice Gateway", [(0x301, ("u8", 0)), (0x311, N16(0x27))]),
-           record(0x10005, [0x1112, 0x1203], [L2(3)[:1], [ID(3), ("u8", 2)]], [[ID(0x1108), N16(0x102)]], "Headset Gateway")]
+           record(0x10005, [0x1112, 0x1203], [L2(3)[:1], [ID(3), ("u8", 2)]], [[ID(0x1108), N16(0x102)]], "Headset Gateway"),
+           record(0x10006, [0x112f], [L2(3)[:1], [ID(3), ("u8", 19)], [ID(8)]], [[ID(0x1130), N16(0x101)]], "OBEX Phonebook Access Server", [(0x314, ("u8", 1))])]
 
 class Chan:
     def __init__(s, psm, near, far): s.psm, s.near, s.far, s.mtu, s.mine, s.theirs, s.open = psm, near, far, 672, False, False, False
 class Phone:
     """The phone's software, only what a car radio asks for."""
     def __init__(s, chip): s.chip = chip; s.there = True; s.known = True; s.player = Player(s); s.lost()
-    def lost(s): s.ch = {}; s.part = b""; s.ident = 0; s.near = 0x40; s.label = 0; s.notify = {}; s.rest = b""; s.sep = None; s.streaming = False; s.media = 0; s.dlc = {}; s.first = False; s.at = b""; s.hf = None; s.up = False; s.sdp = {}; s.busy = False; s.seq = 0; s.hfp = None; s.calling = 0
+    def lost(s): s.ch = {}; s.part = b""; s.ident = 0; s.near = 0x40; s.label = 0; s.notify = {}; s.rest = b""; s.sep = None; s.streaming = False; s.media = 0; s.dlc = {}; s.first = False; s.at = b""; s.hf = None; s.up = False; s.sdp = {}; s.busy = False; s.seq = 0; s.hfp = None; s.calling = 0; s.credit = {}; s.size = {}; s.queue = {}; s.obex = b""; s.path = []; s.body = b""
     def scan(s, v):
         """the radio waits for phones it knows: the phone tries to connect; a radio that does not know it refuses, then it has to be paired on the radio"""
         if v & 2 and s.known and s.there and not s.busy: s.busy = True; s.chip.later(2, s.call)
@@ -336,7 +341,7 @@ class Phone:
         dlci, cmd, ctl = d[0] >> 2, bool(d[0] & 2), d[1]; i = 3; n = d[2] >> 1
         if not d[2] & 1: n |= d[3] << 7; i = 4
         pf, ctl = ctl & 0x10, ctl & 0xef
-        if ctl == 0xef and pf: i += 1
+        if ctl == 0xef and pf: s.credit[dlci] = s.credit.get(dlci, 0) + d[i]; i += 1; s.flow(c, dlci)
         b = d[i:i + n]
         if ctl == 0x2f:
             s.rf(c, dlci, 0x73, cmd=False)
@@ -347,10 +352,49 @@ class Phone:
         elif ctl == 0x0f: dbg("serial channel refused", dlci)
         elif ctl == 0xef and dlci == 0 and b:
             t, q, v = b[0] >> 2, bool(b[0] & 2), b[2:]
+            if t == 0x20: s.credit[v[0]] = v[7] & 7; s.size[v[0]] = U("<H", v, 4)[0]
             if t == 0x20 and q: s.mux(c, t, v[:1] + (b"\xe0" if v[1] == 0xf0 else b"\0") + v[2:7] + b"\7", 0)
             elif t == 0x20: s.rf(c, v[0], 0x3f)
             elif q: s.mux(c, t, v, 0)
-        elif ctl == 0xef and n: s.rf(c, dlci, 0xef, credit=1); s.modem(c, dlci, b)
+        elif ctl == 0xef and n: s.rf(c, dlci, 0xef, credit=1); s.modem(c, dlci, b) if dlci >> 1 != 19 else s.book_in(c, dlci, b)
+    def flow(s, c, dlci):
+        """sends what waits for this channel, as much as the radio has room for"""
+        q = s.queue.get(dlci, b""); n = min(s.size.get(dlci, 127), c.mtu - 6)
+        while q and s.credit.get(dlci, 0) > 0: s.credit[dlci] -= 1; s.rf(c, dlci, 0xef, q[:n]); q = q[n:]
+        s.queue[dlci] = q
+    # ---- PBAP: the phone book, asked for with OBEX
+    def book_in(s, c, dlci, b):
+        s.obex += b
+        while len(s.obex) >= 3 and len(s.obex) >= (n := U(">H", s.obex, 1)[0]): p, s.obex = s.obex[:n], s.obex[n:]; s.queue[dlci] = s.queue.get(dlci, b"") + s.book_answer(p); s.flow(c, dlci)
+    def book_answer(s, p):
+        op = p[0]; i = {0x80: 7, 0x85: 5}.get(op, 3); H = {}
+        while i < len(p):
+            k = p[i]; n = {2: 2, 3: 5}.get(k >> 6) or U(">H", p, i + 1)[0]; H[k] = p[i + 1:i + n] if k >> 7 else p[i + 3:i + n]; i += n
+        name = H.get(1, b"").decode("utf-16-be").rstrip("\0"); out = lambda code, b=b"": P(">BH", code, 3 + len(b)) + b
+        if op == 0x80: say("the radio opens the phone book"); s.path = []; return out(0xa0, b"\x10\0\x02\0\xcb\0\0\0\1" + (P(">BH", 0x4a, 3 + len(H[0x46])) + H[0x46] if 0x46 in H else b""))
+        if op == 0x81: say("the radio closes the phone book"); return out(0xa0)
+        if op == 0x85: s.path = s.path[:-1] if p[3] & 1 else s.path; s.path = s.path + [name] if name else ([] if not p[3] & 1 else s.path); dbg("phone book: folder", s.path); return out(0xa0)
+        if op == 0xff: s.body = b""; return out(0xa0)
+        if op & 0x7f != 3: return out(0xd1)
+        head = b""
+        if name or 0x42 in H:
+            a, w, j = H.get(0x4c, b""), {}, 0
+            while j + 1 < len(a): w[a[j]] = int.from_bytes(a[j + 2:j + 2 + a[j + 1]], "big"); j += 2 + a[j + 1]
+            kind = H.get(0x42, b"").rstrip(b"\0").decode(); which = (name or (s.path[-1] if s.path else "")).split("/")[-1].removesuffix(".vcf"); most, first = w.get(4, 65535), w.get(5, 0)
+            L = [(x, "") for x in [("", "0700000000"), *BOOK]] if which not in CALLS else [(BOOK[i], f"X-IRMC-CALL-DATETIME;{dict(ich='RECEIVED', och='DIALED', mch='MISSED')[which]}:20261227T{18 - k:02d}1500") for k, i in enumerate(CALLS[which])]
+            say(f"the radio asks for {kind} {'/'.join(s.path)} {name}: from {first}, at most {most} of {len(L)}")
+            if kind not in ("x-bt/phonebook", "x-bt/vcard"): return out(0xc4)
+            if kind == "x-bt/vcard": L = L[int(which or "0"):][:1]; most, first = 1, 0
+            if which == "mch": head += b"\x4c\0\6\x09\1\0"
+            if not most: return out(0xa0, P(">BHBBH", 0x4c, 7, 8, 2, len(L)))
+            s.body = "".join(s.card(*x, w.get(7, 0)) for x in L[first:first + most]).encode()
+        piece, s.body = s.body[:400], s.body[400:]
+        return out(0x90 if s.body else 0xa0, head + P(">BH", 0x48 if s.body else 0x49, 3 + len(piece)) + piece)
+    def card(s, who, call, new):
+        """as an Android phone writes it: version 2.1 with every byte of a foreign letter as =XX, or 3.0; the name whole (FN) and in its parts (N: family; given; middle)"""
+        n = who[0]; q = "" if new or n.isascii() else ";CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE"; w = n.split(); qp = lambda x: "".join(f"={b:02X}" for b in x.encode()) if q else x
+        e = qp(n); parts = ";".join(map(qp, (w[-1] if len(w) > 1 else "", w[0] if w else "", " ".join(w[1:-1]))))
+        return "\r\n".join(["BEGIN:VCARD", "VERSION:" + ("3.0" if new else "2.1"), f"N{q}:{parts};;", f"FN{q}:{e}", *[f"TEL;{'TYPE=' if new else ''}{k}:{x}" for x, k in zip(who[1:], ("CELL", "HOME", "WORK"))], *([call] if call else []), "END:VCARD", ""])
     def modem(s, c, dlci, b):
         s.dlc[dlci] = s.dlc.get(dlci, b"") + b
         while b"\r" in s.dlc[dlci]:
@@ -364,11 +408,13 @@ class Phone:
             s.rf(c, dlci, 0xef, b"\r\nERROR\r\n" if bad else b"\r\nOK\r\n")
     def say_hf(s, *lines):
         for l in lines: s.rf(*s.hfp, 0xef, f"\r\n{l}\r\n".encode(), credit=1)
-    def ring(s):
+    def ring(s, who="", again=0):
         """somebody calls: rings every 3 seconds until it is answered or over"""
         if not s.hfp: say("no hands-free connection"); return
+        if again and again != s.call_no: return                              # an earlier call, over by now
+        if not again: s.call_no = getattr(s, "call_no", 0) + 1; again = s.call_no
         if not s.calling: s.calling = 1; say("a call comes in"); s.was_on = s.player.on; s.player.play(False); s.say_hf("+CIEV: 3,1")
-        if s.calling == 1: s.say_hf("RING", '+CLIP: "0123456789",129'); s.chip.later(3, lambda: s.calling == 1 and s.ring())
+        if s.calling == 1: s.say_hf("RING", '+CLIP: "' + (who or "0123456789") + '",129'); s.chip.later(3, lambda: s.calling == 1 and s.ring(who, again))
     def hangup(s):
         if s.calling: s.say_hf(*(["+CIEV: 2,0"] if s.calling == 2 else []), "+CIEV: 3,0"); s.calling = 0; say("the call is over"); s.player.play(s.was_on)
     def answer(s, u):
@@ -466,7 +512,7 @@ class Player:
         elif w == "seek": s.seek(float(x))
         elif w == "title": s.list[s.i % len(s.list)] = (x,) + tuple(s.song()[1:]); ph.tell(2)
         elif w in ("nopos", "pos"): s.nopos = w == "nopos"; ph.tell(2)
-        elif w == "ring": ph.ring()
+        elif w == "ring": ph.ring(x)
         elif w == "hangup": ph.hangup()
         elif w == "disconnect": say("the phone goes away"); ph.there = False; ph.chip.drop()
         elif w == "connect": ph.there = True; ph.known = True; ph.call()
@@ -541,5 +587,6 @@ def main():
 if __name__ == "__main__":
     A = ap.parse_args(); sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if A.songs: SONGS = [(*[x.strip() for x in l.split("|")][:3], float(l.split("|")[3])) for l in Path(A.songs).read_text("utf-8-sig").splitlines() if l.count("|") == 3]
+    if A.book: BOOK = [tuple(x.strip() for x in l.split("|")) for l in Path(A.book).read_text("utf-8-sig").splitlines() if "|" in l]; CALLS = {k: [i for i in v if i < len(BOOK)] for k, v in CALLS.items()}
     if A.real: Player = RealPlayer
     main()

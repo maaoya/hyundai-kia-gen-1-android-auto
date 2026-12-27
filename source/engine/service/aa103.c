@@ -127,10 +127,12 @@ static DWORD sd_audio(BYTE*o,DWORD p,DWORD ch,DWORD type,DWORD rate,DWORD chans)
 }
 #define KEY_NAVIGATION 65538UL                                           /* opens the phone's map application, full screen */
 #define KEY_ASSISTANT 84UL                                               /* the voice button: the Assistant listens */
+#define KEY_MEDIA 65537UL                                                /* opens the phone's music page */
+static DWORD sd_nomus;
 static DWORD sd_build(BYTE*o){
  BYTE a[96],b[64],c[32];DWORD p=0,na,nb,nc;
  nc=pf(c,0,1,800);nc=pf(c,nc,2,480);                              /* TouchConfig */
- nb=pf(b,0,1,KEY_NAVIGATION);nb=pf(b,nb,1,KEY_ASSISTANT);nb=pm(b,nb,2,c,nc);                  /* InputChannel: supported_keycodes, touch_screen_config */
+ nb=pf(b,0,1,KEY_NAVIGATION);nb=pf(b,nb,1,KEY_ASSISTANT);nb=pf(b,nb,1,KEY_MEDIA);nb=pf(b,nb,1,87);nb=pf(b,nb,1,88);nb=pm(b,nb,2,c,nc);                  /* InputChannel: supported_keycodes, touch_screen_config */
  na=pf(a,0,1,1);na=pm(a,na,4,b,nb);p=pm(o,p,1,a,na);
  nc=pf(c,0,1,13);nb=pm(b,0,1,c,nc);nc=pf(c,0,1,10);nb=pm(b,nb,1,c,nc);   /* DRIVING_STATUS, NIGHT_DATA */
  na=pf(a,0,1,2);na=pm(a,na,2,b,nb);p=pm(o,p,1,a,na);
@@ -139,7 +141,9 @@ static DWORD sd_build(BYTE*o){
  nb=pf(b,0,1,3);nb=pm(b,nb,4,c,nc);nb=pf(b,nb,5,1);               /* AVChannel VIDEO, available_while_in_call */
  na=pf(a,0,1,3);na=pm(a,na,3,b,nb);p=pm(o,p,1,a,na);
  p=sd_audio(o,p,5,1,16000,1);                                     /* spoken guidance */
- p=sd_audio(o,p,4,3,48000,2);p=sd_audio(o,p,6,2,16000,1);         /* music (and news, podcasts, ...), system sounds */
+ sd_nomus=ctl&&ctl->no_music;
+ if(!sd_nomus)p=sd_audio(o,p,4,3,48000,2);                        /* music (and news, podcasts, ...); not offered: the phone plays it itself */
+ p=sd_audio(o,p,6,2,16000,1);                                     /* system sounds */
 #ifndef NO_MIC
  /* the phone refuses a unit without a microphone entry ("Critical error 2 detail: 24 msg: No audio/mic"); opened only while the phone listens */
  nc=pf(c,0,1,16000);nc=pf(c,nc,2,16);nc=pf(c,nc,3,1);nb=pf(b,0,1,1);nb=pm(b,nb,2,c,nc);nb=pf(b,nb,3,1);

@@ -52,7 +52,7 @@ static void src_poll(void){
  if(s!=src_cand){src_cand=s;src_count=0;return;}
  if(src_count<3){src_count++;return;}
  was=src_now;src_now=s;flows=mus_run>=3&&(DWORD)(now-mus_t)<400;
- if(au_mode||s>6)return;
+ if(au_mode||s>6||sd_nomus)return;                                       /* music not offered: what the phone plays itself is not our business */
  if(s==5){ask_t=0;if(foc_taken){foc_send(1);foc_taken=0;foc_note(L"Audio focus given back ",foc_music);}return;}
  if(was==5){if(foc_music||flows)foc_lose(L"The radio plays again, the phone pauses ");return;}
  if(!flows||(!foc_music&&mus_run<60))return;                          /* not for a beep: without the request for music, only after a while */

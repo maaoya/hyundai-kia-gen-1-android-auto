@@ -6,7 +6,7 @@
  * The driver stays loaded until the radio restarts, so this process never exits after activation. */
 static NAVCTL car_dummy;static DWORD car_start_seen,car_pl,car_pl_t,car_pl_fail,car_user;
 static BYTE car_cfg[1024];static DWORD car_cfg_len;static BOOL car_step_tried;
-static DWORD car_assist_seen,car_map_seen,car_map_due,car_map_t,car_idr_t;     /* open Maps: 0 no, 1 with the first picture, 2 at car_map_t */
+static DWORD car_assist_seen,car_key_seen,car_key,car_map_seen,car_map_due,car_map_t,car_idr_t;     /* open Maps: 0 no, 1 with the first picture, 2 at car_map_t */
 
 static void car_state(DWORD s,DWORD d){ctl->detail=d;ctl->state=s;ctl->beat=GetTickCount();}
 static void car_open(void){
@@ -86,13 +86,15 @@ static void car_tick(void){
  if(!vid_first_ms)ctl->detail=(DWORD)(now-aa_t0)>8000&&(ctl->want_visible||!sd_resp)?2:0;else if(ctl->detail)ctl->detail=0;      /* no picture yet: the page asks to look at the phone */
  if(used&&!car_pl&&(DWORD)(now-rx_seen)>500){log_hold=0;checkpoint();log_hold=1;}      /* nothing to do: write the report so far */
  if(ctl->cmd_end!=car_end_seen){car_end_seen=ctl->cmd_end;car_ending=1;aa_stop_reason=15;return;}
- if((ctl->video_30!=0)!=(sd_30!=0)&&sd_resp){aa_stop_reason=16;return;}        /* 60 / 30 pictures: announced at the start of a session */
+ if(((ctl->video_30!=0)!=(sd_30!=0)||(ctl->no_music!=0)!=(sd_nomus!=0))&&sd_resp){aa_stop_reason=16;return;}        /* 60 / 30 pictures, music: announced at the start of a session */
  car_prio();
  if(!want)car_pl_fail=car_user=0;
  if(ctl->go_maps!=car_map_seen){car_map_seen=ctl->go_maps;if(car_map_due!=1){car_map_due=2;car_map_t=now;}}
  if(car_map_due==1&&live_idr_seen){car_map_due=2;car_map_t=now+700;}                /* first picture of the session: the phone's screen is just being built */
  if(car_map_due==2&&car_pl==1&&(long)(now-car_map_t)>=0){car_map_due=0;live_send_key(KEY_NAVIGATION);}
  if(ctl->assist!=car_assist_seen){car_assist_seen=ctl->assist;car_assist_n++;live_send_key(KEY_ASSISTANT);field(L"Voice button, ms ",now-aa_t0);}
+ if(ctl->key_n!=car_key_seen){car_key_seen=ctl->key_n;car_key=ctl->key;}
+ if(car_key&&(car_key<256||(car_pl==1&&!car_map_due))){car_assist_n++;live_send_key(car_key);field(L"Button for the phone: ",car_key);car_key=0;}      /* a page: when the picture is on, and after the map of a new session */
  if(car_user&&!car_pl&&(DWORD)(now-car_pl_t)>3000)car_user=0;
  if(car_pl==1){
   if(live_player_gone()){
@@ -109,7 +111,7 @@ static void car_tick(void){
   else if((DWORD)(now-car_pl_t)>5000){add(L"Player did not end in 5 s\r\n");TerminateProcess(live_pi.hProcess,22);WaitForSingleObject(live_pi.hProcess,1000);car_player_release();}
  }else if(want&&!car_user&&(setup_mask&8)&&car_pl_fail<3&&(!car_pl_fail||(DWORD)(now-car_pl_t)>1000))car_player_start();
 }
-static void car_session_begin(void){car_assist_seen=ctl->assist;car_map_seen=ctl->go_maps;car_map_due=1;car_pl=car_pl_fail=car_cfg_len=car_user=0;car_pl_t=GetTickCount();ctl->sessions++;au_begin();car_state(CAR_LIVE,0);}
+static void car_session_begin(void){car_assist_seen=ctl->assist;car_key_seen=ctl->key_n;car_key=0;car_map_seen=ctl->go_maps;car_map_due=1;car_pl=car_pl_fail=car_cfg_len=car_user=0;car_pl_t=GetTickCount();ctl->sessions++;au_begin();car_state(CAR_LIVE,0);}
 static void car_session_end(void){
  if(prio_high){SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_NORMAL);prio_high=0;}
  au_end();                                           /* sound off first: nothing left looping or requested */

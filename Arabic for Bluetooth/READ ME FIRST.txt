@@ -1,0 +1,81 @@
+ARABIC FOR BLUETOOTH - READ THIS FIRST
+by: Claude and معاوية السامرائي
+
+What it is
+  An update for the radio's own Bluetooth pages, for Hyundai and Kia radios
+  of the type GEN15 (first generation).
+  - Arabic song titles and contact names in clear letters instead of squares:
+    music page, phone book, calling lists, speed dial and calls.
+  - A time line on the Bluetooth music page: time gone, length, time left.
+  - A button on the page "Connecting ... Please wait!": "View Bluetooth device
+    list". The radio stops trying to reach the last phone and shows the saved
+    phones, so that you can choose another one.
+  It has nothing to do with Android Auto. You can have one of them, or both.
+  Each has its own USB stick files, its own setup and its own way back.
+
+What is changed on the radio
+  Two of the radio's files: Homer.exe and Blue.exe, the two Bluetooth
+  programs. One file is added next to them (i40bt.dll).
+  The originals are kept on the radio, and a second time on your stick, in
+  the folder ArabicBluetooth\BACKUP. "Restore" puts them back.
+  If your radio has another version of these two programs, setup says so and
+  changes nothing.
+
+EXPERIMENTAL. So far it has been tested only on a PC copy of the radio, with
+the software of the Hyundai i40 and the Kia Optima, and not in a real car yet.
+The other GEN15 cars have the same two programs.
+Install and test only while parked. You do this at your own risk.
+
+
+1. USB STICK
+   - Use an empty stick, formatted as FAT32 (32 GB or less).
+     Do not put it on the stick of Android Auto or of a Hyundai update.
+   - Copy EVERYTHING that is inside the folder "USB stick" onto it:
+     the folder "ArabicBluetooth" and the three files next to it
+     (ABERAHAM.exe, upgrade, upgrade.lgu).
+
+2. INSTALL
+   - Switch the radio on and plug in the stick. Wait 10 seconds.
+   - Hold the SETUP button for about 4 seconds, then let go.
+     The page with the device ID and the versions opens.
+   - Touch "Update" at the bottom left. The page "Arabic for Bluetooth"
+     opens.
+   - Touch "Install", then "Agree".
+   - Wait. The radio restarts by itself at the end. Do not switch it off.
+   - Remove the stick when the radio is on again. Leave the radio on for
+     half a minute the first time.
+   If "Update" stays grey: unplug the stick, plug it in again, wait 10
+   seconds and hold SETUP again.
+
+3. RESTORE OR UPDATE
+   - The same way to the page "Arabic for Bluetooth".
+   - "Restore" puts the radio's two original files back and removes
+     everything else of this update. The radio restarts by itself.
+   - "Update" installs a newer version from the stick.
+   - Keep the folder ArabicBluetooth\BACKUP of your stick in a safe place,
+     and please do not upload it: these files belong to LG.
+
+4. IF SOMETHING GOES WRONG
+   - The page says what happened. Take a photo of it.
+   - The radio does not restart by itself at the end: hold EJECT, then press
+     and turn the volume knob.
+   - Bluetooth is gone after installing: switch the ignition off and on. If
+     that does not help, use "Restore".
+   - If the new part ever fails, the radio leaves it out by itself and shows
+     its old Bluetooth pages again. "Update" switches it on again.
+   - The power failed while setup was working: do step 2 again and touch
+     "Update" or "Restore". Setup finds the backup.
+
+What it does not do
+  - After you have chosen another phone, it can take 5 to 10 seconds until the
+    radio calls it: the attempt that is running has to end first.
+  - The next time you switch the radio on, it tries the last connected phone
+    first, as always.
+  - Arabic contacts come after the Latin ones in the phone book.
+  - The keyboard for searching a contact has no Arabic letters.
+  - Song titles from a USB stick or an iPod are not changed.
+  - The time line needs a phone that tells the radio where the song is. Most
+    phones do.
+
+Licence: GPL-3.0 (LICENSE.txt). The Arabic letters are from Noto Sans Arabic
+(NotoSansArabic-LICENSE.txt).

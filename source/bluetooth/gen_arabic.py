@@ -90,7 +90,7 @@ def plain(c):
 viet = [plain(c) for c in range(0x1e00, 0x1f00)]
 def arr(name, typ, v, n=22): v = list(map(str, v)); return f"static const {typ} {name}[] = {{\n" + "".join(",".join(v[i:i + n]) + ",\n" for i in range(0, len(v), n)) + "};\n"
 out = ("/* made by gen_arabic.py - do not edit.\n   The outlines are from Noto Sans Arabic, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic),\n"
-       "   SIL Open Font License 1.1, see NOTICE.txt */\n"
+       "   SIL Open Font License 1.1, see NotoSansArabic-OFL.txt */\n"
        f"enum {{ AR_EM = {EM} }};\n/* one outline: where it starts in AR_OUT, how far it moves on, left, right, lowest, highest */\ntypedef struct {{ WORD at; short adv, x0, x1, y0, y1; }} AR_GLYPH;\n" + f"static const AR_GLYPH AR_GL[] = {{\n" + "".join("".join("{%d,%d,%d,%d,%d,%d}," % g for g in GL[i:i + 8]) + "\n" for i in range(0, len(GL), 8)) + "};\n"
        "/* one letter: code, how it joins (0 not, 1 to the one before, 2 to both, 3 only a line, 4 a mark), its outline alone, at the end, at the start, in the middle */\n"
        "typedef struct { WORD ch, join, g[4]; } AR_LETTER;\nstatic const AR_LETTER AR_LET[] = {\n" + "".join("".join("{%d,%d,{%d,%d,%d,%d}}," % r for r in rows[i:i + 8]) + "\n" for i in range(0, len(rows), 8)) + "};\n"

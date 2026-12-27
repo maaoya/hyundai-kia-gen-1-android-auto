@@ -4,6 +4,7 @@ by: Claude and معاوية السامرائي
 What it is
   An extra Windows CE app for the radio. It runs beside Hyundai's software.
   The MAP button opens Google Maps from your phone.
+  The NAV button opens the app's main screen.
   Nothing has to be installed on the phone: the radio talks straight to the
   phone's own Android Auto over the USB cable.
   Maps, Google Assistant, and music, news and podcasts from the phone's
@@ -12,9 +13,8 @@ What it is
 
 What happens to Hyundai's navigation
   Its files are not changed, replaced or deleted.
-  When the phone connects, the app closes Hyundai's navigation, so that the
-  radio has more power for Google Maps. It is back after the next radio start
-  and stays on as long as no phone is connected.
+  The app closes it after the radio has started, and Google Maps takes its
+  place. You can switch it on again: NAV, Settings, "Hyundai navigation".
 
 EXPERIMENTAL. It has been tried on a PC copy of the radio, and it has worked in
 one real Hyundai i40 so far (December 2026, phone: Galaxy S23 Ultra).
@@ -76,19 +76,36 @@ Android Auto head unit projects. Google can block it at any time.
    - The first time, look at the phone and allow what Android Auto asks.
    - After that it connects by itself when the radio starts with the phone
      plugged in. If a start went wrong, it waits for the MAP button once.
-   - MAP, NAV and INFO open Google Maps. RADIO, MEDIA, PHONE and SETUP open
-     the radio's own screens.
+   - MAP: straight to Android Auto with Google Maps. INFO does the same.
+   - NAV: always the main screen of the app. "Map" and "Music" open these
+     pages of Android Auto. Below them: "Radio off" or "Radio on", "Connect" or
+     "Disconnect", and "Settings".
+   - RADIO, MEDIA, PHONE and SETUP open the radio's own screens.
    - The arrow at the top right goes back.
-   - Menu: hold the top left corner of the picture for 2 seconds.
    - Music or news: start it on the Android Auto screen. FM goes silent by
      itself. Press RADIO to hear FM again: the phone's music pauses.
      When the phone is unplugged, FM comes back after about 5 seconds.
      If a CD or a USB stick is playing, press RADIO first.
-   - No radio at all: open the menu and touch "Radio off". It stays off, also
-     after a restart (FM can be heard for a few seconds while the radio
-     starts). Press RADIO, or touch "Radio on", to hear it again.
+     Next and previous on the steering wheel change the song.
+   - No radio at all: press NAV and touch "Radio off". It works with and
+     without a phone, and stays off after a restart (FM can be heard for a few
+     seconds while the radio starts). Press RADIO, or touch "Radio on", to hear it again.
    - Google Assistant: press the voice button on the steering wheel while the
      phone is connected. Without a phone it is Hyundai's voice control.
+   - Phone calls: Android Auto never sends the voice of a call through the
+     cable. Pair the phone with the radio once by Bluetooth: SETUP, Bluetooth,
+     Search for Bluetooth devices.
+
+   SETTINGS (NAV, then "Settings"; "About" is there, too)
+   - Hyundai navigation (off): when on, it starts with the radio, and MAP opens
+     it while no phone is connected. Works from the next start of the radio.
+   - Music from Android Auto (on): when off, the phone plays its music itself
+     or by Bluetooth. Android Auto connects again when you change it.
+   - Google on the voice button (on): when off, it is always Hyundai's own
+     voice control.
+   - Connect when the radio starts (on): when off, press MAP or NAV.
+   - Open when the phone connects (off): when on, Android Auto comes on the
+     screen by itself.
 
    CHECK THIS FIRST, WHILE PARKED
    - Put it in reverse with the map open: the camera must show at once
@@ -97,7 +114,8 @@ Android Auto head unit projects. Google can block it at any time.
    If one of these is wrong, remove the app (step 7).
 
    If the radio's clock is wrong: Hyundai's navigation may be what sets it
-   by satellite. Start the radio once without the phone.
+   by satellite. Switch "Hyundai navigation" on in the settings and start the
+   radio once without the phone.
 
 7. REMOVE OR UPDATE
    - Same as step 3 (or 4), but touch "Remove", or "Update" for a newer

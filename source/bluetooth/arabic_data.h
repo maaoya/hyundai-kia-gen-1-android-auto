@@ -1,6 +1,6 @@
 /* made by gen_arabic.py - do not edit.
    The outlines are from Noto Sans Arabic, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic),
-   SIL Open Font License 1.1, see NOTICE.txt */
+   SIL Open Font License 1.1, see NotoSansArabic-OFL.txt */
 enum { AR_EM = 512 };
 /* one outline: where it starts in AR_OUT, how far it moves on, left, right, lowest, highest */
 typedef struct { WORD at; short adv, x0, x1, y0, y1; } AR_GLYPH;
