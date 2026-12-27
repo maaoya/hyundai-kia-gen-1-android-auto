@@ -1,0 +1,30 @@
+# Notes stay on the PC, only the front page is public
+*.md
+!/README.md
+
+# Never publish: Hyundai/Kia/LG software and drives made from it
+NK.bin
+*.lgu
+!/release/Android Auto app/USB stick/upgrade.lgu
+*.img
+*.raw
+*.asm
+
+# Other projects needed for building (see source/README.txt)
+/thirdparty/
+/venv/
+
+# Built during development. The final programs are in "release"
+/source/**/*.exe
+/source/**/*.dll
+*.pdb
+*.res
+__pycache__/
+*.pyc
+
+# Leftovers
+*.log
+*.err
+*.pid
+*.bak
+control*.txt

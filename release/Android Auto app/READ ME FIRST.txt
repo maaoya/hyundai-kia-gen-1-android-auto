@@ -1,0 +1,96 @@
+ANDROID AUTO FOR THE HYUNDAI i40 - READ THIS FIRST
+by: Claude and معاوية السامرائي
+
+What it is
+  An extra Windows CE app for the radio. It runs beside Hyundai's software.
+  The MAP button opens Google Maps from your phone.
+  Only the map: no phone calls, no messages, no music from Android Auto.
+  Music and calls stay with the radio, over Bluetooth as before.
+
+What happens to Hyundai's navigation
+  Its files are not changed, replaced or deleted.
+  When the phone connects, the app closes Hyundai's navigation, so that the
+  radio has more power for Google Maps. It is back after the next radio start
+  and stays on as long as no phone is connected.
+
+EXPERIMENTAL. It has only been tried on a PC copy of the radio, never in a car.
+Install and test only while parked. You do this at your own risk.
+
+The certificate Android Auto asks for is included (hu_cert.der, hu_key.der).
+It is the public one of the open-source project aasdk, used by many
+Android Auto head unit projects. Google can block it at any time.
+
+
+1. PHONE (once)
+   - Install "Phone\PrzekaznikAA_0.7.apk" (shows up as "AA Relay").
+   - Android Auto settings: touch "Version" ten times, answer OK.
+   - Settings > Apps > Android Auto, and the same for AA Relay:
+     Battery > Unrestricted.
+   After every restart of the phone:
+   - Android Auto settings > menu (three dots) > Start head unit server.
+
+2. USB STICK
+   - Use an empty stick, formatted as FAT32 (32 GB or less).
+   - Copy EVERYTHING that is inside the folder "USB stick" onto it:
+     the folder "AndroidAuto" and the three files next to it
+     (ABERAHAM.exe, upgrade, upgrade.lgu).
+   - Do not use a stick with a Hyundai update on it.
+
+3. INSTALL - THE EASY WAY
+   - Switch the radio on and plug in the stick. Wait 10 seconds.
+   - Hold the SETUP button for about 4 seconds, then let go.
+     The page with the device ID and the versions opens.
+   - Touch "Update" at the bottom left. The page "Android Auto" opens.
+   - Touch "Install", then "Agree".
+   - Wait. The radio restarts by itself at the end. Do not switch it off.
+   - Remove the stick when the radio is on again.
+   If the setup says that the picture decoder was not found: copy the file
+   NK_ActiveSync\NK.bin out of a Hyundai update next to Setup.exe on the
+   stick and try again. Normally the radio has this file already.
+   If "Update" stays grey: unplug the stick, plug it in again, wait 10
+   seconds and hold SETUP again. If it is still grey, use step 4.
+
+4. INSTALL - THE OTHER WAY (engineering mode)
+   - Press SETUP.
+   - Touch the very bottom of the screen in this order:
+     right, middle, left, middle, right, right.
+   - "Testmode Enabled": OK. Code 654281, OK.
+   - Touch System (bottom right). Press the DOWN button five times.
+   - Touch "Go Out". The Windows desktop appears.
+     Do not touch anything else in that menu.
+   - Plug in the stick. Double-tap My Device, the stick, AndroidAuto, Setup.
+   - The same page "Android Auto" opens. Go on as in step 3.
+
+5. IF SOMETHING GOES WRONG
+   - The page says what happened. Take a photo of it.
+   - If the radio does not restart by itself, the page tells you after a
+     moment: hold EJECT, then press and turn the volume knob.
+
+6. USE
+   - Connect the unlocked phone with a data cable, press MAP.
+   - The first time, let the phone always open AA Relay.
+   - After that it connects by itself when the radio starts with the phone
+     plugged in. If a start went wrong, it waits for the MAP button once.
+   - MAP, NAV and INFO open Google Maps. RADIO, MEDIA, PHONE and SETUP open
+     the radio's own screens.
+   - The arrow at the top right goes back.
+   - Music: choose MEDIA > Bluetooth audio on the radio.
+   - Menu: hold the top left corner of the picture for 2 seconds.
+
+   CHECK THIS FIRST, WHILE PARKED
+   - Put it in reverse with the map open: the camera must show at once
+     (if your car has one), and the map must come back afterwards.
+   - Switch the ignition off and on once: the radio must start normally.
+   If one of these is wrong, remove the app (step 7).
+
+   If the radio's clock is wrong: Hyundai's navigation may be what sets it
+   by satellite. Start the radio once without the phone.
+
+7. REMOVE OR UPDATE
+   - Same as step 3 (or 4), but touch "Remove", or "Update" for a newer
+     version. The radio restarts by itself.
+   - After "Remove" only Hyundai's own files are left on the radio.
+
+Pictures of every step: https://github.com/maaoya/hyundai-kia-gen1-android-auto
+Licence: GPL-3.0. The engine is a shortened version of
+Hyundai-Gen15-AA-Mod 0.7.1 by kvonloraque (see NOTICE.txt).

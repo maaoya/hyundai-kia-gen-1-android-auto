@@ -1,0 +1,22 @@
+1 ICON "emulator.ico"
+1 24 "emulator.manifest"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x40004
+FILETYPE 1
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040904B0"
+        {
+            VALUE "FileDescription", "GEN15 Radio Emulator"
+            VALUE "ProductName", "GEN15 Radio Emulator"
+            VALUE "FileVersion", "1.0"
+            VALUE "ProductVersion", "1.0"
+            VALUE "OriginalFilename", "GEN15 Radio Emulator.exe"
+            VALUE "LegalCopyright", "GPL-3.0"
+        }
+    }
+    BLOCK "VarFileInfo" { VALUE "Translation", 0x409, 1200 }
+}

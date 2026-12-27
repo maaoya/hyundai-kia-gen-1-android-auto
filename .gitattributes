@@ -1,0 +1,5 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Give out the files for the radio exactly as they were tested
+release/** -text

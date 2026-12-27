@@ -1,0 +1,201 @@
+<div align="center">
+
+<img src="docs/images/emulator-icon.png" width="96" alt="">
+
+# Hyundai/Kia Gen1 Android Auto
+
+**Google Maps from your phone on the factory radio of the Hyundai i40, with all its own software still in place.<br>Plus an emulator that runs 11 Hyundai and Kia radios on your PC.**
+
+by: Claude and معاوية السامرائي
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/stock-radio.png" alt="The original radio screen of the Hyundai i40"></td>
+    <td width="50%"><img src="docs/images/android-auto.png" alt="Android Auto with Google Maps on the same radio"></td>
+  </tr>
+  <tr>
+    <th>The original radio</th>
+    <th>The same radio with Android Auto</th>
+  </tr>
+</table>
+
+[Install it](#install-android-auto) · [Try it on your PC](#gen15-radio-emulator) · [Build it](source/README.txt) · [Licence](#licence-and-credits)
+
+</div>
+
+> [!WARNING]
+> **Experimental, and for the Hyundai i40 only so far.** It has been tested on an emulated radio on a PC, with a real phone. It has never been installed in a car.
+> You use it at your own risk. Install and test it only while parked.
+
+## What you get
+
+| Folder | What it is |
+|---|---|
+| [release/Android Auto app](<release/Android Auto app>) | The app for the car: the files for the USB stick and the small helper app for the phone |
+| [release/Emulator](release/Emulator) | GEN15 Radio Emulator: runs the original software of a Hyundai or Kia radio in a window on Windows |
+| [source](source) | All source code, with [build instructions](source/README.txt) |
+
+To download everything, press the green **Code** button at the top of this page, then **Download ZIP**, and unpack it.
+
+### The app
+
+- The **MAP** button of the radio opens Google Maps from your phone, with touch and spoken directions.
+- It does only the map, so it stays small and fast. Music and phone calls stay with the radio, over Bluetooth as before.
+- It is a normal Windows CE program that runs beside Hyundai's software. No Hyundai file is changed, replaced or deleted.
+- While the phone is connected, Hyundai's navigation is closed to give Google Maps more power. It is back at the next start of the radio.
+- You can remove it again with the same USB stick.
+
+### Which radio
+
+The app is for the **Hyundai i40 with the first generation ("Gen1") factory navigation radio made by LG**. It runs Windows CE 6, and its own files call it GEN15. Radios called GEN10 are older, have different hardware and do not work.
+
+Other Hyundai and Kia cars have the same kind of radio, but the app has not been tested with their software. Please do not install it in one of them yet. You can run those radios in the [emulator](#gen15-radio-emulator).
+
+## Install Android Auto
+
+You need an Android phone with Android Auto and Google Maps, a USB **data** cable, and an empty USB stick of 32 GB or less.
+
+### 1. Prepare the phone (once)
+
+1. Copy `PrzekaznikAA_0.7.apk` from the folder [Phone](<release/Android Auto app/Phone>) to the phone and install it. It shows up as **AA Relay**.
+2. Open the Android Auto settings and touch **Version** ten times. Answer **OK** to turn on developer mode.
+3. Open the phone's settings, **Apps**, **Android Auto**, **Battery**, and choose **Unrestricted**. Do the same for **AA Relay**.
+4. In the Android Auto settings, open the menu (three dots) and touch **Start head unit server**.
+
+Repeat number 4 each time the phone has been restarted.
+
+### 2. Prepare the USB stick
+
+1. Format the stick as **FAT32**.
+2. Copy everything that is **inside** the folder [USB stick](<release/Android Auto app/USB stick>) onto it. The stick then looks like this:
+
+```
+AndroidAuto        (folder)
+ABERAHAM.exe
+upgrade
+upgrade.lgu
+```
+
+Do not use a stick that has a Hyundai update on it.
+
+### 3. Install it on the radio
+
+Park the car and leave the radio on until the end. Plug in the stick and wait 10 seconds.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/install-1-update.png" alt="Page with the versions of the radio, the Update button at the bottom left is marked"></td>
+    <td width="50%"><b>1. Hold the SETUP button for about 4 seconds, then let go.</b><br><br>This page opens. Touch <b>Update</b>.<br><br>If Update is grey, unplug the stick, plug it in again, wait 10 seconds and hold SETUP again.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/install-2-install.png" alt="Setup page of Android Auto, the Install button is marked"></td>
+    <td><b>2. Touch Install.</b><br><br>This is the setup of this project, not a Hyundai update.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/install-3-agree.png" alt="Page with the warning, the Agree button is marked"></td>
+    <td><b>3. Read the page and touch Agree.</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/install-4-restart.png" alt="Progress bar while installing"></td>
+    <td><b>4. Wait.</b><br><br>The radio restarts by itself at the end. Until then, leave the radio on and the stick in.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/install-5-ready.png" alt="Android Auto page that asks for the phone"></td>
+    <td><b>5. Take the stick out when the radio is on again, and press MAP.</b><br><br>Connect the unlocked phone with the cable. The first time, let the phone always open <b>AA Relay</b>. Google Maps opens on the radio.</td>
+  </tr>
+</table>
+
+> [!IMPORTANT]
+> **Check these two things while you are still parked:**
+> 1. If your car has a reversing camera: put it in reverse with the map open. The camera must show at once, and the map must come back afterwards.
+> 2. Switch the ignition off and on again. The radio must start normally.
+>
+> If one of them is wrong, remove the app.
+
+<details>
+<summary><b>The Update button stays grey? Install through engineering mode</b></summary>
+
+1. Take the stick out and press **SETUP**.
+2. Touch the very bottom of the screen in this order: right, middle, left, middle, right, right.
+3. "Testmode Enabled" appears. Touch **OK**, enter the code `654281` and touch **OK**.
+4. Touch **System** at the bottom right and press the **DOWN** button five times.
+5. Touch **Go Out**. The Windows desktop appears. Do not touch anything else in that menu.
+6. Plug in the stick. Double-tap **My Device**, the stick, **AndroidAuto** and **Setup**.
+7. Go on with picture 2 above.
+
+</details>
+
+<details>
+<summary><b>Something went wrong?</b></summary>
+
+- The page on the radio says what happened. Take a photo of it and open an [issue](https://github.com/maaoya/hyundai-kia-gen1-android-auto/issues). Make sure that your device ID is not in the photo.
+- **The radio does not restart by itself:** hold EJECT, then press and turn the volume knob.
+- **"No phone connected":** check that the head unit server on the phone is running (part 1, number 4), use another data cable, and plug the phone in again.
+- **The setup does not find the picture decoder:** copy `NK_ActiveSync\NK.bin` from an official Hyundai update next to `Setup.exe` on the stick and try again. Normally the radio already has this file.
+- **The clock of the radio is wrong:** start the radio once without the phone. Hyundai's navigation may be what sets the clock.
+
+</details>
+
+### Everyday use
+
+- Start the radio with the phone plugged in and it connects by itself.
+- **MAP**, **NAV** and **INFO** open Google Maps. **RADIO**, **MEDIA**, **PHONE** and **SETUP** open the radio's own screens.
+- For music, choose **MEDIA** and Bluetooth audio.
+- Hold the top left corner of the map for 2 seconds to open the menu of the app.
+
+### Update or remove it
+
+Do the same as for installing, but touch **Update** or **Remove** on the setup page. The radio restarts by itself. After **Remove**, only Hyundai's own files are left on the radio.
+
+## GEN15 Radio Emulator
+
+Runs the original software of a Hyundai or Kia GEN15 radio on a Windows PC, with touch and all buttons. Use it to look around in the menus, or to test an app before it goes near a car.
+
+<div align="center">
+<img src="docs/images/emulator-start.png" width="70%" alt="Start window of the emulator with eleven Hyundai and Kia cars">
+</div>
+<br>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/emulator-hyundai.png" alt="Hyundai i40 radio in the emulator"></td>
+    <td width="50%"><img src="docs/images/emulator-kia.png" alt="Kia Optima radio in the emulator"></td>
+  </tr>
+  <tr>
+    <th>Hyundai i40</th>
+    <th>Kia Optima</th>
+  </tr>
+</table>
+
+| Hyundai | Kia |
+|---|---|
+| i40, i30, Santa Fe, ix35, Veloster | Rio, Carens, cee'd, Sorento, Optima, Sportage |
+
+### Load your radio
+
+The emulator contains **no Hyundai, Kia or LG software**. You load it from an official update:
+
+1. Make an update stick with the official Navigation Updater program of Hyundai or Kia. The file you need on it is `upgrade.lgu`.
+2. Start [GEN15 Radio Emulator.exe](<release/Emulator>). There is nothing to install.
+3. Press **Open…** and choose `upgrade.lgu`, or drop the file on the window.
+4. Choose your car and press **Start**. The first start prepares the radio and needs about 1 GB on your PC for each car.
+
+Click the picture to touch the screen. The buttons of the radio are below it, and **MENU** copies the picture, restarts the radio or lets you choose another car. Your stick is only read, never changed.
+
+Good to know:
+
+- Windows may warn you because the program is not signed. Press **More info**, then **Run anyway**, or [build it yourself](source/README.txt).
+- Tested with one European update file, system version 8.2.7, which contains all 11 cars. Other versions and regions may not work.
+- Not emulated: sound, radio reception, Bluetooth, the USB port, the 3D map and the video decoder. To run Android Auto in it you need the developer tools described in [source/README.txt](source/README.txt).
+- The radios are kept in `%LOCALAPPDATA%\GEN15 Emulator`. Delete that folder to get the space back.
+
+## Licence and credits
+
+This project is free software under the [GPL-3.0](LICENSE). It builds on the work of others:
+
+- [Hyundai-Gen15-AA-Mod](https://github.com/kvonloraque/Hyundai-Gen15-AA-Mod) 0.7.1 by kvonloraque: the Android Auto engine, the USB driver, the player and AA Relay. The engine here is a [shortened and faster version](source/engine/README.txt) that does only maps.
+- [Mbed TLS](https://github.com/Mbed-TLS/mbedtls): encryption.
+- [aasdk](https://github.com/f1xpl/aasdk): the public head unit certificate that Android Auto asks for. Google can block it at any time, and the app would then stop connecting.
+- [MediaNavMods](https://github.com/yosicovich/MediaNavMods) by yosicovich: the format of the update files.
+
+Hyundai, Kia, LG, Android, Android Auto, Google Maps and Windows are trademarks of their owners. This project is not affiliated with or endorsed by any of them. Please do not upload `upgrade.lgu`, `NK.bin` or other files of the radio here.
