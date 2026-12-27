@@ -32,6 +32,8 @@ service\  -> HyundaiDiag103.exe (build_service.py)
   - Debug version (build_service.py <out.exe> -DMAPLOG, watch103.c): the player runs under a debugger, and every start of the map is
     written to MAPLOG.TXT when it ends. It is in "release\Android Auto app\USB stick DEBUG". The normal version there does not have the
     level change yet. The setup's button "Save log" copies the logs to the stick.
+  - The two decoder files from the radio's firmware have no relocations. If their addresses are taken, as in a real i40, the player
+    crashes. The setup now adds the relocations (make_movable in app\setup.c).
   - No writes to the memory card while connected. Shorter waits before a new connection. A goodbye is sent after errors too.
 service\HyundaiCapture103.c  -> HyundaiCapture103.dll, the USB driver (build_driver.py)
   - Besides the above: a phone that is already plugged in when the radio starts is taken too, and on any port of the controller.

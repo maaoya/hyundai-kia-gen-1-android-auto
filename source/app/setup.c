@@ -106,11 +106,52 @@ static BOOL put_file(const WCHAR *name) {
     if (CopyFileW(a, b, FALSE) && same_file(a, b)) return TRUE;
     s[0] = 0; wcat(s, L"Could not be copied (radio storage full?): "); wcat(s, b); rline(s); return FALSE;
 }
+/* The two decoder files come out of the radio's firmware without the list of the addresses in them ("relocations"): there they always lie at
+ * their own place, 0x41A20000 and 0x41B40000. As files they do so only while that place is free. In a real i40 it was not: Windows CE put
+ * DecodeFilter.dll at 0x40E70000 without a word, and its first jump went to 0x41ABEDAC, where there was nothing ("Application Error").
+ * So the list is made here and added to the file. A DLL is always moved by a multiple of 64 KB, so only three kinds of places change: the
+ * upper half in a "lui", the target of "j" and "jal", and whole addresses in the data. The bytes are known (decoder_from_radio has compared
+ * them), so the result is known as well: `hash` (FNV-1a) of the file as it was tested. */
+static BOOL make_movable(const WCHAR *dir, const WCHAR *name, DWORD hash) {
+    WCHAR p[MAX_PATH]; BYTE *f, *o, *q; HANDLE h; DWORD n, k = 0, i, r, v, base, size, end, page, e, x = 0x811c9dc5UL; BOOL ok, text;
+    join(p, dir, name, 0); h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (h == INVALID_HANDLE_VALUE) return FALSE;
+    n = GetFileSize(h, 0); f = n > 1024 && n < 0x200000 ? (BYTE *)LocalAlloc(0x40, n + 0x10000) : 0; ok = f && ReadFile(h, f, n, &k, 0) && k == n; CloseHandle(h); if (!ok) { if (f) LocalFree(f); return FALSE; }
+    base = g32(f + 180); size = g32(f + 208); o = f + n;
+    for (i = 0; i < 4; i++) {                                              /* .text .rdata .data .pdata, each begins on a page */
+        q = f + 376 + 40 * i; end = g32(q + 12) + g32(q + 8); text = i == 0;
+        for (page = g32(q + 12); page < end; page += 4096) {
+            for (r = page, e = 8; r < page + 4096 && r + 3 < end; r += 4) {
+                v = g32(f + g32(q + 20) + (r - g32(q + 12)));
+                if (!text) { if (v - base < size) { p16(o + e, 3 << 12 | (r & 4095)); e += 2; } }
+                else if (v >> 26 == 2 || v >> 26 == 3) { p16(o + e, 5 << 12 | (r & 4095)); e += 2; }
+                else if (v >> 21 == 0x1E0 && (v & 0xFFFF) - (base >> 16) <= ((size - 1) >> 16) + 1) { p16(o + e, 4UL << 12 | (r & 4095)); p16(o + e + 2, 0); e += 4; }
+            }
+            if (e == 8) continue;
+            if (e & 2) { p16(o + e, 0); e += 2; }
+            p32(o, page); p32(o + 4, e); o += e;
+        }
+    }
+    k = (DWORD)(o - (f + n)); i = up512(k); q = f + 536;                   /* the list becomes the fifth section, .reloc */
+    p16(f + 134, 5); p16(f + 150, g16(f + 150) & ~1UL); p32(f + 160, g32(f + 160) + i); p32(f + 208, size + ((k + 4095) & ~4095UL)); p32(f + 288, size); p32(f + 292, k);
+    for (r = 0; r < 6; r++) q[r] = (BYTE)".reloc"[r];
+    p32(q + 8, k); p32(q + 12, size); p32(q + 16, i); p32(q + 20, n); p32(q + 36, 0x42000040UL); n += i;
+    for (r = 0; r < n; r++) x = (x ^ f[r]) * 0x01000193UL;
+    ok = x == hash; h = ok ? CreateFileW(p, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0) : INVALID_HANDLE_VALUE; ok = h != INVALID_HANDLE_VALUE;
+    for (r = 0; ok && r < n; r += 32768) { i = n - r > 32768 ? 32768 : n - r; ok = WriteFile(h, f + r, i, &k, 0) && k == i; }
+    if (h != INVALID_HANDLE_VALUE) { FlushFileBuffers(h); CloseHandle(h); }
+    LocalFree(f); return ok;
+}
+static BOOL put_decoder(void) {
+    WCHAR a[MAX_PATH], b[MAX_PATH]; const WCHAR *to = ENGINE_DIR; join(a, ENGINE_DIR, L"DecodeFilter.dll", 0); join(b, ENGINE_DIR, L"VideoRenderer.dll", 0);
+    if (in_use(a) || in_use(b)) { CreateDirectoryW(OWN, 0); CreateDirectoryW(WAITING, 0); to = WAITING; waiting++; }                /* like put_file: the app puts them in place at the next start */
+    if (!decoder_from_radio(to)) { rline(L"The picture decoder was not found (NK.bin missing on the stick?)"); return FALSE; }
+    if (!make_movable(to, L"DecodeFilter.dll", 0xf6e47d1bUL) || !make_movable(to, L"VideoRenderer.dll", 0xf263bf25UL)) { rline(L"The picture decoder could not be prepared (radio storage full?)"); return FALSE; }
+    rline(L"The picture decoder can be loaded at any address now"); return TRUE;
+}
 static BOOL put_engine(void) {
-    static const WCHAR *const part[] = {L"HyundaiDiag103.exe", L"HyundaiCapture103.dll", L"HyundaiTLS15.dll", L"HyundaiPlay103.exe", L"hu_cert.der", L"hu_key.der", L"CAR.txt"}; WCHAR a[MAX_PATH], b[MAX_PATH]; DWORD i;
+    static const WCHAR *const part[] = {L"HyundaiDiag103.exe", L"HyundaiCapture103.dll", L"HyundaiTLS15.dll", L"HyundaiPlay103.exe", L"hu_cert.der", L"hu_key.der", L"CAR.txt"}; DWORD i;
     CreateDirectoryW(ENGINE_DIR, 0); if (exists(WAITING)) empty_dir(WAITING);
-    join(a, ENGINE_DIR, L"DecodeFilter.dll", 0); join(b, ENGINE_DIR, L"VideoRenderer.dll", 0);
-    if (!(exists(a) && exists(b) && (in_use(a) || in_use(b))) && !decoder_from_radio(ENGINE_DIR)) { rline(L"The picture decoder was not found (NK.bin missing on the stick?)"); return FALSE; }
+    if (!put_decoder()) return FALSE;
     progress(L"Copying the files...", 40, 46);
     for (i = 0; i < sizeof part / sizeof part[0]; i++) if (!put_file(part[i])) return FALSE;
     return !waiting || put_note(READY);
