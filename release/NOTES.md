@@ -15,7 +15,8 @@ Android Auto with Google Maps on the first generation ("Gen1", LG GEN15) factory
 
 ### What is in this version
 
-- **New:** the phone shows the real name of the car, for example Hyundai Santa Fe or Kia Optima. The app gets the model from the radio. The phone may ask for permission once more, because it sees a new car.
+- **Fixed:** the radio's own old map no longer shows for a moment when you press MAP or NAV.
+- The phone shows the real name of the car, for example Hyundai Santa Fe or Kia Optima. The app gets the model from the radio. The phone may ask for permission once more, because it sees a new car.
 - One app for both makes. The setup asks "Hyundai or Kia?", and the app takes the look of that radio: blue for Hyundai, grey and red for Kia.
 - Google Maps on the **MAP** button, with touch and spoken directions.
 - Music, news and podcasts through the car, and Google Assistant on the voice button of the steering wheel.

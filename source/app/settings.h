@@ -48,7 +48,7 @@ static void draw_settings(BOOL navi_there) {
 static void draw_logo(void);
 static void draw_about(void) {
     static const WCHAR *const l[] = {L"Engine: Hyundai-Gen15-AA-Mod 0.7.1", L"by kvonloraque, with many changes.", L"Free software, licence GPL-3.0:", L"github.com/maaoya/", L"hyundai-kia-gen-1-android-auto", L"Not made or approved by Hyundai, Kia or Google.", L"Android Auto is a trademark of Google LLC."}; int i;
-    look_page(L"About", FALSE); draw_logo(); look_text(L"Android Auto for Hyundai/Kia", 240, 126, 540, F_BODY, LOOK_HEAD); look_text(L"Version " VERSION, 240, 164, 540, F_SMALL, LOOK_WHITE);
+    look_page(L"About", FALSE); draw_logo(); look_text(L"Android Auto for Hyundai/Kia", 240, 126, 540, F_BODY, LOOK_HEAD); look_text(VERSION, 240, 164, 540, F_SMALL, LOOK_WHITE);
     look_mask(M_CREDIT, M_CREDIT_W, M_CREDIT_H, 510 - M_CREDIT_W / 2, 196, LOOK_NOTE);
     for (i = 0; i < COUNT(l); i++) look_text(l[i], 240, 236 + 30 * i + (i > 4 ? 6 : 0), 540, F_SMALL, i > 4 ? LOOK_DIM : LOOK_WHITE);
 }

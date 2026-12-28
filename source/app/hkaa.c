@@ -12,7 +12,7 @@
  * and reverse gear put the page away.
  * The engine is Hyundai-Gen15-AA-Mod (GPL-3.0, (C) kvonloraque) cut down to the map (apps\fastaa); the shared
  * memory block below is its interface (radio/service/navctl.h). This file is GPL-3.0 as well. */
-#define VERSION L"29 December 2026"
+#define VERSION L"V29"
 #define LOOK_CREDIT
 #include "look.h"
 #include "logo.h"
@@ -339,6 +339,13 @@ static BOOL navi_stuck(HWND n) {
     t = now; if (SendMessageTimeout(n, 0, 0, 0, 0, 40, &res)) { if (!navi_ready) navi_ready = now | 1; since = 0; } else if (!navi_ready) return FALSE; else if (!set[T_NAVI] && (LONG)(now - navi_ready) < 4000) navi_ready = 0; else if (!since) since = now | 1;
     return since && (LONG)(now - since) > 12000;
 }
+/* The stock navigation draws its map on a layer of its own (2) of the display. Closed from outside, it leaves that layer behind with the last map
+ * on it, and the main program switches the layer on again at every press of MAP or NAV: the old map was seen until Android Auto's picture came.
+ * So the layer is taken away, with the two calls the graphics library makes when it is closed properly. It makes a new one if the navigation is ever started again. */
+static void old_map_away(void) {
+    DWORD layer[8] = {2}; HDC dc = GetDC(NULL); int a, b; if (!dc) return;
+    a = ExtEscape(dc, 0x229c50, sizeof layer, layer, 0, NULL); b = ExtEscape(dc, 0x229c48, 4, layer, 0, NULL); ReleaseDC(NULL, dc); say("old map taken away "); num(a); s8(" "); num(b); flush();
+}
 static void navi_care(void) {
     static HANDLE h; static DWORD t; static int times; HWND n, fg = GetForegroundWindow(); DWORD pid = 0, now = GetTickCount();
     if (nav == NAV_ON) {
@@ -348,7 +355,7 @@ static void navi_care(void) {
             stock_map = FALSE; nav = NAV_CLOSING; t = now - 2500; times++; return;
         }
         if ((ctl->state != CAR_LIVE && !(!set[T_NAVI] && navi_ready && (LONG)(now - navi_ready) > 4000 && now - app_start > 10000)) || now - t < 1000) return;
-        t = now; if (!n) { nav = NAV_OFF; stock_map = FALSE; picture(); return; }
+        t = now; if (!n) { old_map_away(); nav = NAV_OFF; stock_map = FALSE; picture(); return; }
         if (!shown && !reversing && (is_navi(fg) || caution())) { last_key = K_MAP; map_key = now; home = FALSE; show_page(TRUE); over_map = TRUE; }   /* the stock map (or the page before it) is on the glass: Google Maps takes over */
         stock_map = FALSE;
         GetWindowThreadProcessId(n, &pid); h = pid ? OpenProcess(0, FALSE, pid) : NULL; PostMessageW(n, 0x10, 0, 0); nav = NAV_CLOSING; times++;
@@ -357,7 +364,7 @@ static void navi_care(void) {
         if (!gone && now - t < 2500) return;
         say(!h ? "stock navigation: no access" : gone ? "stock navigation closed itself, ms " : "stock navigation ended after ms "); num(now - t); flush();
         if (h) { if (!gone) TerminateProcess(h, 0); CloseHandle(h); h = NULL; }
-        nav = NAV_OFF; t = now; settle = now | 1;
+        old_map_away(); nav = NAV_OFF; t = now; settle = now | 1;
         if (!stand_in) stand_in = CreateWindowExW(0x08000080, L"LGENavi", L"LGENavi", 0x80000000, 900, 600, 1, 1, NULL, NULL, me, NULL);
     } else {
         if (settle && now - settle > 250) { settle = 0; picture(); if (shown) InvalidateRect(page, NULL, FALSE); }

@@ -20,7 +20,7 @@ BOOL GetMessageW(MSG *, HWND, UINT, UINT); BOOL TranslateMessage(const MSG *); L
 HDC BeginPaint(HWND, PAINTSTRUCT *); BOOL EndPaint(HWND, const PAINTSTRUCT *); int DrawTextW(HDC, const WCHAR *, int, RECT *, UINT); int FillRect(HDC, const RECT *, HANDLE);
 HANDLE CreateSolidBrush(DWORD); HANDLE CreatePen(int, int, DWORD); HANDLE CreateFontIndirectW(const LOGFONTW *); HGDIOBJ SelectObject(HDC, HGDIOBJ); BOOL DeleteObject(HGDIOBJ);
 BOOL RoundRect(HDC, int, int, int, int, int, int); DWORD SetTextColor(HDC, DWORD); int SetBkMode(HDC, int); HDC CreateCompatibleDC(HDC); HANDLE CreateCompatibleBitmap(HDC, int, int);
-BOOL BitBlt(HDC, int, int, int, int, HDC, int, int, DWORD); BOOL DeleteDC(HDC); HDC GetDC(HWND); int ReleaseDC(HWND, HDC); DWORD GetPixel(HDC, int, int); BOOL ShowWindow(HWND, int); BOOL SetWindowPos(HWND, HWND, int, int, int, int, UINT);
+BOOL BitBlt(HDC, int, int, int, int, HDC, int, int, DWORD); BOOL DeleteDC(HDC); HDC GetDC(HWND); int ReleaseDC(HWND, HDC); int ExtEscape(HDC, int, int, const void *, int, void *); DWORD GetPixel(HDC, int, int); BOOL ShowWindow(HWND, int); BOOL SetWindowPos(HWND, HWND, int, int, int, int, UINT);
 UINT SetTimer(HWND, UINT, UINT, void *); BOOL InvalidateRect(HWND, const RECT *, BOOL); BOOL UpdateWindow(HWND); HWND FindWindowW(const WCHAR *, const WCHAR *);
 HWND GetForegroundWindow(void); BOOL SetForegroundWindow(HWND); BOOL IsWindowVisible(HWND); BOOL GetWindowRect(HWND, RECT *); int GetClassNameW(HWND, WCHAR *, int);
 int GetWindowTextW(HWND, WCHAR *, int); HWND GetWindow(HWND, UINT); BOOL PostMessageW(HWND, UINT, WPARAM, LPARAM); LRESULT SendMessageTimeout(HWND, UINT, WPARAM, LPARAM, UINT, UINT, DWORD *); DWORD GetWindowThreadProcessId(HWND, DWORD *);

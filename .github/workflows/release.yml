@@ -27,4 +27,4 @@ jobs:
           pack Android-Auto-USB-stick.zip "USB stick"
           pack Android-Auto-USB-stick-DEBUG.zip "USB stick DEBUG"
           cp "release/Emulator/GEN15 Radio Emulator.exe" out/GEN15-Radio-Emulator.exe
-          gh release create "$version" out/* --target "$GITHUB_SHA" --title "Android Auto for Hyundai/Kia $version" --notes-file release/NOTES.md
+          gh release create "$version" out/* --latest --target "$GITHUB_SHA" --title "Android Auto for Hyundai/Kia $version" --notes-file release/NOTES.md
