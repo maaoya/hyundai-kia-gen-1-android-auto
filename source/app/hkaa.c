@@ -4,6 +4,7 @@
  * that the stock main program (Lisa.exe) starts by itself, if the file exists, once the navigation is running.
  * It has two looks, Hyundai's and Kia's: setup asks for it and leaves the answer in LOOK.TXT (look.h, look_load).
  * The MAP button opens Android Auto instead of the stock map: when the stock map comes to the front, this page goes over it.
+ * Until the picture is there, a loading screen is shown: the logo in the middle and "Loading..." under it.
  * NAV always opens the main screen: logo, state of the connection, connect / disconnect, radio off / on, settings.
  * The stock navigation is closed until the next radio start (navi_care): its files stay as they are. If it is switched on in the settings,
  * that happens only when a phone is connected, and MAP opens it until then.
@@ -12,7 +13,7 @@
  * and reverse gear put the page away.
  * The engine is Hyundai-Gen15-AA-Mod (GPL-3.0, (C) kvonloraque) cut down to the map (apps\fastaa); the shared
  * memory block below is its interface (radio/service/navctl.h). This file is GPL-3.0 as well. */
-#define VERSION L"V30"
+#define VERSION L"V31"
 #define LOOK_CREDIT
 #include "look.h"
 #include "logo.h"
@@ -127,6 +128,7 @@ static BOOL hold;                                                          /* th
 #include "settings.h"
 /* ---- the page: in the style of the stock software (look.h) ---- */
 typedef struct { const WCHAR *head, *l[3]; } NOTE;
+static const NOTE SPLASH = {L"Loading...", {NULL}};                         /* the loading screen, see draw_splash */
 static const NOTE *message(void) {
     static const NOTE stopped = {L"Android Auto has stopped!", {L"Restart the radio to try again."}},
         music = {L"The radio is playing something else!", {L"To hear music from your phone, press", L"RADIO, then MAP, and start it again."}},
@@ -138,7 +140,6 @@ static const NOTE *message(void) {
         prepare = {L"Phone found", {L"Preparing the connection..."}},
         connecting = {L"Connecting to your phone...", {NULL}},
         slow = {L"Connecting to your phone...", {L"Unlock your phone and look at its screen.", L"Allow Android Auto there if it asks."}},
-        live = {L"Connected", {L"Opening the map..."}},
         ended = {L"Disconnected", {L"Touch Connect to start it again."}},
         retry = {L"The connection was lost!", {L"Connecting again..."}},
         replug = {L"Could not connect!", {L"Unplug the phone and plug it in again."}},
@@ -148,11 +149,12 @@ static const NOTE *message(void) {
     if (hold && !engine) return &idle;
     if (hint_until) return &music;
     if (menu && ctl->state == CAR_LIVE) return source() == 5 ? &silent : &running;
+    if (ctl->detail <= 1 && (ctl->state == CAR_LIVE || (!home && (ctl->state == CAR_LOADING || ctl->state == CAR_PREPARE || ctl->state == CAR_CONNECTING)))) return &SPLASH;      /* on the way to the map, and there is nothing to do but wait */
     switch (ctl->state) {
     case CAR_WAIT_PHONE: return &wait;
     case CAR_PREPARE: return &prepare;
     case CAR_CONNECTING: return ctl->detail > 1 ? &slow : &connecting;
-    case CAR_LIVE: return ctl->detail > 1 ? &slow : &live;
+    case CAR_LIVE: return &slow;
     case CAR_ENDED: return &ended;
     case CAR_RETRY: return &retry;
     case CAR_REPLUG: return &replug;
@@ -162,9 +164,11 @@ static const NOTE *message(void) {
 }
 /* What can be touched: the back arrow, and the bar at the bottom with only the buttons that make sense right now. */
 enum { A_NONE, A_BACK, A_SHOW, A_MAP, A_CONNECT, A_DISCONNECT, A_QUIET, A_RADIO, A_SETTINGS, A_ABOUT, A_ROW }; static int down;      /* A_ROW + i: a switch in the settings */
+static BOOL splash(void) { return view == V_MAIN && message() == &SPLASH; }
 static int buttons(int *a) {
     int n = 0; DWORD s = ctl->state;
     if (view != V_MAIN) { a[0] = A_ABOUT; return view == V_SETTINGS; }
+    if (splash()) return 0;
     if (s == CAR_LIVE && menu) a[n++] = A_MAP;
     a[n++] = source() == 5 ? A_RADIO : A_QUIET;                           /* always there; the name tells what is heard now, see sound.h */
     if (s == CAR_ENDED || (hold && !engine)) a[n++] = A_CONNECT; else if (s >= CAR_PREPARE && s <= CAR_REPLUG) a[n++] = A_DISCONNECT;
@@ -173,13 +177,21 @@ static int buttons(int *a) {
 enum { LOGO_X = 52, LOGO_Y = 158, TEXT_X = 240, TEXT_W = 540 };
 static BOOL in(const RECT *r, LONG x, LONG y) { return x >= r->left && x < r->right && y >= r->top && y < r->bottom; }
 static int touched(LONG x, LONG y) {
-    int a[4], n = buttons(a), i; RECT r = {LOOK_BACK.left - 20, 40, 800, LOOK_BACK.bottom + 15}; if (in(&r, x, y)) return A_BACK;   /* a finger is wider than the picture */
+    int a[4], n = buttons(a), i; RECT r = {LOOK_BACK.left - 20, 40, 800, LOOK_BACK.bottom + 15}; if (splash()) return A_NONE;
+    if (in(&r, x, y)) return A_BACK;   /* a finger is wider than the picture */
     for (i = 0; i < n; i++) { look_bar_at(i, n, &r); r.top -= 8; r.bottom = 480; if (in(&r, x, y)) return a[i]; }
     if (view == V_SETTINGS && y >= ROW_Y && y < ROW_Y + ROW_H * T_COUNT) return A_ROW + (y - ROW_Y) / ROW_H;
     if (view == V_MAIN && ctl->state == CAR_LIVE && menu && x < TEXT_X && y >= LOGO_Y - 20 && y < LOGO_Y + LOGO_H + 20) return A_SHOW;      /* the logo opens Android Auto as it was left */
     return A_NONE;
 }
-static void draw_logo(void) { int x = 0, y = 0, i; for (i = 0; i < COUNT(LOGO); i += 2) { if (LOGO[i + 1]) look_row(LOGO_X + x, LOGO_X + x + LOGO[i], LOGO_Y + y, LOGO_COLOUR[LOGO[i + 1]]); if ((x += LOGO[i]) >= LOGO_W) { x = 0; y++; } } }
+static void logo_at(int left, int top) { int x = 0, y = 0, i; for (i = 0; i < COUNT(LOGO); i += 2) { if (LOGO[i + 1]) look_row(left + x, left + x + LOGO[i], top + y, LOGO_COLOUR[LOGO[i + 1]]); if ((x += LOGO[i]) >= LOGO_W) { x = 0; y++; } } }
+static void draw_logo(void) { logo_at(LOGO_X, LOGO_Y); }
+/* The loading screen: nothing but the logo in the middle and the words under it, on a dark ground that is a little lighter behind the logo. */
+static void draw_splash(void) {
+    static const STOP hyundai[] = {{0, 0x000814}, {100, 0x00102A}, {180, 0x001634}, {220, 0x001634}, {320, 0x00102A}, {479, 0x000814}}, kia[] = {{0, 0x000000}, {100, 0x101010}, {180, 0x181818}, {220, 0x181818}, {320, 0x101010}, {479, 0x000000}}; int y;
+    look_n = 0; look_under = look_kia; for (y = 0; y < 480; y++) look_row(0, 800, y, look_kia ? look_at(ROWS(kia), y) : look_at(ROWS(hyundai), y));
+    logo_at((800 - LOGO_W) / 2, 104); look_text(SPLASH.head, 0, 304, 800, F_TITLE, LOOK_WHITE);
+}
 /* Draws the page into memory if anything on it has changed. This is done in the background as well, so that opening the page is no
  * more than one copy to the screen. */
 static BOOL draw_page(void) {
@@ -189,14 +201,14 @@ static BOOL draw_page(void) {
     if (same_page && a[0] == was_a[0] && a[1] == was_a[1] && a[2] == was_a[2] && a[3] == was_a[3] && down == was_down) return FALSE;
     if (!look_open()) return FALSE;
     if (!same_page) {
-        if (view == V_SETTINGS) draw_settings(nav == NAV_ON); else if (view == V_ABOUT) draw_about();
+        if (view == V_SETTINGS) draw_settings(nav == NAV_ON); else if (view == V_ABOUT) draw_about(); else if (m == &SPLASH) draw_splash();
         else {
             look_page(L"Android Auto", n > 0); draw_logo(); look_text(m->head, TEXT_X, 148, TEXT_W, F_BODY, LOOK_HEAD);
             for (i = 0; i < 3 && m->l[i]; i++) look_text(m->l[i], TEXT_X, y + 44 * i, TEXT_W, F_BODY, LOOK_WHITE);
         }
         was_down = -1;
     }
-    if (was_down != down) look_back(down == A_BACK);
+    if (was_down != down && !(view == V_MAIN && m == &SPLASH)) look_back(down == A_BACK);
     for (i = 0; i < n; i++) look_bar(i, n, name[a[i]], down == a[i]);
     look_finish(); was_m = m; was_n = n; was_view = view; was_set = now; was_down = down; for (i = 0; i < 4; i++) was_a[i] = a[i];
     return TRUE;

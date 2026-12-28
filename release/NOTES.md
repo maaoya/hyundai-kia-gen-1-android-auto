@@ -15,6 +15,7 @@ Android Auto with Google Maps on the first generation ("Gen1", LG GEN15) factory
 
 ### What is in this version
 
+- **New:** a loading screen with the Android Auto logo until the picture is there.
 - **Fixed:** Android Auto comes to the screen only when its picture is ready, with no black or yellow in between.
 - **Fixed:** the radio's own old map no longer shows for a moment when you press MAP or NAV.
 - The phone shows the real name of the car, for example Hyundai Santa Fe or Kia Optima. The app gets the model from the radio. The phone may ask for permission once more, because it sees a new car.
