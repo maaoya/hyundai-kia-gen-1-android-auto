@@ -30,6 +30,8 @@ service\  -> HyundaiDiag103.exe (build_service.py)
   - Other keys from the app (NAVCTL.key): 87 and 88 are the next and the previous song.
   - Day and night (sensor 10): the app decides as the radio does for its own map (NAVCTL.night, night_tick in app\hkaa.c), and the phone
     is told at the start and at every change. The original always said "day".
+  - The phone shows the real name of the car (sd_car in aa103.c). The app reads the number of the model from the radio's main program
+    (NAVCTL.car). The phone knows a car again by this name, so the i40 keeps the one it had in the first versions.
   - Google Maps is opened on the phone (key 65538) when the connection starts and each time MAP is pressed.
   - Data is decrypted in place and written straight into the player's ring buffer; frames are parsed without a copy.
   - The answer to a picture is held back while the player is more than 3 pictures behind (400 ms at most), so that the phone skips
