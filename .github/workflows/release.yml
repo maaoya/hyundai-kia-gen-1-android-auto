@@ -1,0 +1,30 @@
+name: Release
+
+# Puts the finished files from the folder "release" into the Releases section of GitHub.
+# For a new release: change release/VERSION (and release/NOTES.md) and push. A version that is already there is left alone.
+on:
+  push:
+    branches: [main]
+    paths: [release/VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pack the files and make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tr -d '[:space:]' < release/VERSION)
+          if gh release view "$version" > /dev/null 2>&1; then echo "$version is already there"; exit 0; fi
+          mkdir out
+          pack() { git archive --format=zip -o "out/$1" "HEAD:release/Android Auto app/$2" AndroidAuto ABERAHAM.exe upgrade upgrade.lgu; }
+          pack Android-Auto-USB-stick.zip "USB stick"
+          pack Android-Auto-USB-stick-DEBUG.zip "USB stick DEBUG"
+          cp "release/Emulator/GEN15 Radio Emulator.exe" out/GEN15-Radio-Emulator.exe
+          gh release create "$version" out/* --target "$GITHUB_SHA" --title "Android Auto for Hyundai/Kia $version" --notes-file release/NOTES.md

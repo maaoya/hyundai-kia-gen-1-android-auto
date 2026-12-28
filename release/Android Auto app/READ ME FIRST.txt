@@ -42,7 +42,6 @@ Android Auto head unit projects. Google can block it at any time.
    - Copy EVERYTHING that is inside the folder "USB stick" onto it:
      the folder "AndroidAuto" and the three files next to it
      (ABERAHAM.exe, upgrade, upgrade.lgu).
-   - Do not use a stick with a Hyundai or Kia update on it.
 
 3. INSTALL - THE EASY WAY
    - Switch the radio on and plug in the stick. Wait 10 seconds.
