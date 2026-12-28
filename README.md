@@ -240,8 +240,6 @@ Good to know:
 |---|---|
 | [source](source) | All source code, with [build instructions](source/README.txt) |
 | [release](release) | The files of the current release, unpacked, with the [instructions as a text file](<release/Android Auto app/READ ME FIRST.txt>) |
-| [Arabic for Bluetooth](<Arabic for Bluetooth>) | A separate, experimental update for the radio's own Bluetooth pages: Arabic song titles and contacts, a time line for music, and a button for the saved phones. Unlike the Android Auto app, it changes two of the radio's files. [Instructions](<Arabic for Bluetooth/READ ME FIRST.txt>) |
-| [carplay for hyundai-kia](<carplay for hyundai-kia>) | Research into Apple CarPlay for the same radio. There is no CarPlay to install yet |
 
 ## Licence and credits
 
@@ -252,4 +250,4 @@ This project is free software under the [GPL-3.0](LICENSE). It builds on the wor
 - [aasdk](https://github.com/f1xpl/aasdk): the public head unit certificate that Android Auto asks for. Google can block it at any time, and the app would then stop connecting.
 - [MediaNavMods](https://github.com/yosicovich/MediaNavMods) by yosicovich: the format of the update files.
 
-Hyundai, Kia, LG, Android, Android Auto, Google Maps, Apple CarPlay and Windows are trademarks of their owners. This project is not affiliated with or endorsed by any of them.
+Hyundai, Kia, LG, Android, Android Auto, Google Maps and Windows are trademarks of their owners. This project is not affiliated with or endorsed by any of them.
