@@ -50,8 +50,11 @@ tls\  -> HyundaiTLS15.dll (build_tls.py), Mbed TLS 3.6
   - ChaCha20-Poly1305 with 32-bit code of our own is preferred: the lightest cipher the phone accepts.
   - Random numbers from CeGenRandom, no second check of the key pair, faster big-number code: shorter connection time.
 
-HyundaiPlay103.exe (player, uses the radio's own decoder) is release 0.7.1 with one instruction changed (patch_player.py): a finger
-held on the top left corner does not close the picture any more. The NAV button opens the app's main screen instead.
+HyundaiPlay103.exe (player, uses the radio's own decoder) is release 0.7.1 with a few instructions changed. patch_player.py makes
+the changes and explains them:
+  - A finger held on the top left corner does not close the picture any more. The NAV button opens the app's main screen instead.
+  - The picture comes to the screen only when it is complete. Until then the app's page stays.
+  - When the picture closes, the screen under it is drawn first, then the video is switched off.
 
 The folder app is the app itself (Herbert.exe) and its setup program, written for this project, GPL-3.0.
 emulator\phone\playstub.c is the stand-in for the player; it is for the emulator only and never goes into the car.

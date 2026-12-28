@@ -12,7 +12,7 @@
  * and reverse gear put the page away.
  * The engine is Hyundai-Gen15-AA-Mod (GPL-3.0, (C) kvonloraque) cut down to the map (apps\fastaa); the shared
  * memory block below is its interface (radio/service/navctl.h). This file is GPL-3.0 as well. */
-#define VERSION L"V29"
+#define VERSION L"V30"
 #define LOOK_CREDIT
 #include "look.h"
 #include "logo.h"

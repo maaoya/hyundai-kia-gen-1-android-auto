@@ -18,7 +18,7 @@ static void tick(void) {
     if (ctl && !ctl->want_visible) why = 6; else if (live->diag_state == 2) why = 2; else if (live_silent(now, live->diag_beat, 15000)) why = 3;
     if (why) { live->closed_ms = now - live->diag_beat; live->closed_by = why; DestroyWindow(win); return; }
     for (k = 0; k < 30 && (n = live_peek(live, &p, &fl)) != 0; k++) { pass(1, (BYTE *)p - 8, live_pad(n)); live_next(live, n); live->au_fed++; live->last_feed_tick = now; }
-    if (waiting && host(0, NULL, 0) >= 800 * 480 * 2) { pass(2, bits, 800 * 480 * 2); HDC dc = GetDC(win); BitBlt(dc, 0, 0, 800, 480, mem, 0, 0, 0x00CC0020); ReleaseDC(win, dc); waiting = FALSE; any = TRUE; }
+    if (waiting && host(0, NULL, 0) >= 800 * 480 * 2) { pass(2, bits, 800 * 480 * 2); HDC dc = GetDC(win); BitBlt(dc, 0, 0, 800, 480, mem, 0, 0, 0x00CC0020); ReleaseDC(win, dc); waiting = FALSE; if (!any) { any = TRUE; SetWindowPos(win, (HWND)-1, 0, 0, 0, 0, 0x13); } }
     if (!waiting) { waiting = TRUE; pass(1, (BYTE *)ask, 8); }
 }
 static LRESULT proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
@@ -39,7 +39,7 @@ int Entry(HINSTANCE inst, HINSTANCE prev, const WCHAR *cmd, int show) {
     h = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, 4, 0, sizeof(NAVCTL), NAVCTL_NAME); ctl = h ? MapViewOfFile(h, 2, 0, 0, 0) : NULL;
     dc = GetDC(NULL); mem = CreateCompatibleDC(dc); SelectObject(mem, CreateDIBSection(dc, &bi, 0, &bits, NULL, 0)); ReleaseDC(NULL, dc); if (!bits) { live->play_state = 3; return 3; }
     c.inst = inst; c.proc = proc; c.name = L"HyundaiDiag27Movie"; RegisterClassW(&c);
-    win = CreateWindowExW(0, c.name, L"live", 0x92000000, 0, 0, 800, 480, NULL, NULL, inst, NULL); SetWindowPos(win, (HWND)-1, 0, 0, 0, 0, 3);
+    win = CreateWindowExW(0, c.name, L"live", 0x92000000, 0, 0, 800, 480, NULL, NULL, inst, NULL); SetWindowPos(win, (HWND)1, 0, 0, 0, 0, 3);      /* under the app's page until there is a picture */
     live->play_state = 1; SetTimer(win, 1, 15, NULL);
     while (GetMessageW(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
     return 0;
