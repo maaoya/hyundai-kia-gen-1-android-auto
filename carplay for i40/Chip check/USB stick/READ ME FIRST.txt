@@ -1,0 +1,14 @@
+APPLE CHIP CHECK FOR THE i40
+
+This does not install CarPlay. It only asks the radio whether it has
+the Apple chip that CarPlay needs. Nothing on the radio is changed.
+
+1. Park the car. Radio on, no phone on the USB cable.
+2. Put this stick in.
+3. Hold SETUP for about 4 seconds, then touch "Update".
+   Grey button? Wait a few seconds, or go back and hold SETUP again.
+4. Touch "Check" and wait. It can take half a minute.
+5. Take a photo of the result, touch "Close", pull the stick out.
+
+The stick now has the file CHIP.TXT. Keep it private and do not upload
+it: it holds the certificate of the chip in your car.
