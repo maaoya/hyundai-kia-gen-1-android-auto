@@ -4,7 +4,7 @@
 
 # Hyundai/Kia Gen1 Android Auto
 
-**Android Auto with Google Maps on the factory radio of your Hyundai or Kia, with all its own software still in place.<br>Plus an emulator that runs 11 Hyundai and Kia radios on your PC.**
+**Android Auto with Google Maps on the factory radio of your Hyundai or Kia, with all its own software still in place.<br>Plus an optional emulator, in case you want to test on your PC.**
 
 by: Claude and معاوية السامرائي
 
@@ -19,13 +19,12 @@ by: Claude and معاوية السامرائي
   </tr>
 </table>
 
-**[Download](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/releases/latest)** · [Will it work in my car?](#will-it-work-in-my-car) · [Install it](#install-android-auto) · [Try it on your PC](#gen15-radio-emulator) · [Build it](source/README.txt) · [Licence](#licence-and-credits)
+**[Download](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/releases/latest)** · [Will it work in my car?](#will-it-work-in-my-car) · [Install it](#install-android-auto) · [Emulator (optional)](#gen15-radio-emulator-optional) · [Build it](source/README.txt) · [Licence](#licence-and-credits)
 
 </div>
 
 > [!WARNING]
-> **Experimental.** An earlier version has worked in one real car, a Hyundai i40 (December 2026, with a Galaxy S23 Ultra). The current version, the first one for both Hyundai and Kia, has only been tested on emulated radios on a PC, and nothing has been tested in a real Kia yet.
-> You use it at your own risk. Install and test it only while parked.
+> **Experimental, use at your own risk.** Tested in a real Hyundai i40 (earlier version). Kia radios have only been tested in the emulator. Install it only while parked.
 
 ## What it does
 
@@ -56,11 +55,11 @@ The app is for Hyundai and Kia cars with the **first generation ("Gen1") factory
 
 | Car | Tested |
 |---|---|
-| Hyundai i40 | Earlier version in one real car, current version in the emulator |
-| Kia Optima, Kia cee'd | Only in the emulator, never in a real car |
-| Other cars with this radio | Not tested with this version |
+| Hyundai i40 | Real car (earlier version) and emulator |
+| Kia Optima, Kia cee'd | Emulator only |
+| Other cars with this radio | Not tested |
 
-Before it changes anything, the setup checks the radio's main program. If that is not the tested version, it stops. This does not replace a test in your car: if you are the first with your model, do the two checks after the installation with special care, and please [tell us how it went](#problems-and-reports).
+Before it changes anything, the setup checks the radio's main program. If that is not the tested version, it stops.
 
 ## Download
 
@@ -68,9 +67,9 @@ Everything is on the [Releases page](https://github.com/maaoya/hyundai-kia-gen-1
 
 | File | What it is |
 |---|---|
-| [Android-Auto-USB-stick.zip](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/releases/latest/download/Android-Auto-USB-stick.zip) | **The app for the car**, ready for a USB stick. Take this one |
+| [Android-Auto-USB-stick.zip](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/releases/latest/download/Android-Auto-USB-stick.zip) | **The app for the car**, ready for a USB stick |
 | [Android-Auto-USB-stick-DEBUG.zip](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/releases/latest/download/Android-Auto-USB-stick-DEBUG.zip) | The same app, but it keeps a detailed log on the radio. For finding out why something does not work |
-| [GEN15-Radio-Emulator.exe](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/releases/latest/download/GEN15-Radio-Emulator.exe) | [The emulator](#gen15-radio-emulator) for Windows. You do not need it for the car |
+| [GEN15-Radio-Emulator.exe](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/releases/latest/download/GEN15-Radio-Emulator.exe) | **Optional.** [The emulator](#gen15-radio-emulator-optional) for Windows, only in case you want to test on a PC. Not needed for the car |
 
 ## Install Android Auto
 
@@ -104,7 +103,7 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
   </tr>
   <tr>
     <td><img src="docs/images/install-2-install.png" alt="Setup page of Android Auto, the Install button is marked"></td>
-    <td><b>2. Touch Install.</b><br><br>This is the setup of this project, not an update from Hyundai or Kia.</td>
+    <td><b>2. Touch Install.</b></td>
   </tr>
   <tr>
     <td><img src="docs/images/install-3-make.png" alt="Page with the question Hyundai or Kia, and a button for each"></td>
@@ -123,13 +122,6 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
     <td><b>6. Take the stick out when the radio is on again, and press MAP.</b><br><br>Unlock the phone and connect it with the cable. The first time, look at the phone and allow what Android Auto asks. Google Maps opens on the radio.</td>
   </tr>
 </table>
-
-> [!IMPORTANT]
-> **Check these two things while you are still parked:**
-> 1. If your car has a reversing camera: put it in reverse with the map open. The camera must show at once, and the map must come back afterwards.
-> 2. Switch the ignition off and on again. The radio must start normally.
->
-> If one of them is wrong, [remove the app](#update-or-remove-it).
 
 <details>
 <summary><b>The Update button stays grey? Install through engineering mode</b></summary>
@@ -190,7 +182,7 @@ Do the same as for installing, but touch **Update** or **Remove** on the setup p
 
 **To save a log:** leave the radio on, unplug the phone, plug in the stick, open the setup page as for installing and touch **Save log**. The reports are then on the stick, in the folder `AndroidAuto\LOGS`.
 
-**It works in your car, or it does not?** Both help the next person. Open an [issue](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/issues) with:
+**To report a problem, or a car that works,** open an [issue](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/issues) with:
 
 - car, model year and phone
 - the system version, from the page that opens when you hold **SETUP**
@@ -198,9 +190,11 @@ Do the same as for installing, but touch **Update** or **Remove** on the setup p
 
 Make sure that your device ID is not in a photo. Please do not upload `upgrade.lgu` from an official update, `NK.bin` or other files of the radio: they are not ours to share.
 
-## GEN15 Radio Emulator
+## GEN15 Radio Emulator (optional)
 
-Runs the original software of a Hyundai or Kia GEN15 radio on a Windows PC, with touch and all buttons. Use it to look around in the menus, or to test an app before it goes near a car.
+**You do not need the emulator to install or use Android Auto in your car.** It is only there in case you want to test on a PC.
+
+It runs the original software of a Hyundai or Kia GEN15 radio on a Windows PC, with touch and all buttons. Use it to look around in the menus, or to test an app before it goes near a car.
 
 <div align="center">
 <img src="docs/images/emulator-start.png" width="70%" alt="Start window of the emulator with eleven Hyundai and Kia cars">
@@ -246,7 +240,7 @@ Good to know:
 |---|---|
 | [source](source) | All source code, with [build instructions](source/README.txt) |
 | [release](release) | The files of the current release, unpacked, with the [instructions as a text file](<release/Android Auto app/READ ME FIRST.txt>) |
-| [Arabic for Bluetooth](<Arabic for Bluetooth>) | A separate, experimental update for the radio's own Bluetooth pages: Arabic song titles and contacts, a time line for music, and a button for the saved phones. Unlike the Android Auto app, it changes two of the radio's files. Read [its own instructions](<Arabic for Bluetooth/READ ME FIRST.txt>) first |
+| [Arabic for Bluetooth](<Arabic for Bluetooth>) | A separate, experimental update for the radio's own Bluetooth pages: Arabic song titles and contacts, a time line for music, and a button for the saved phones. Unlike the Android Auto app, it changes two of the radio's files. [Instructions](<Arabic for Bluetooth/READ ME FIRST.txt>) |
 | [carplay for hyundai-kia](<carplay for hyundai-kia>) | Research into Apple CarPlay for the same radio. There is no CarPlay to install yet |
 
 ## Licence and credits

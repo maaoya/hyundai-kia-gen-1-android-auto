@@ -1,11 +1,11 @@
 name: Release
 
 # Puts the finished files from the folder "release" into the Releases section of GitHub.
-# For a new release: change release/VERSION (and release/NOTES.md) and push. A version that is already there is left alone.
+# For a new release: change release/VERSION and release/NOTES.md and push. If only NOTES.md changes, the text of the release is updated.
 on:
   push:
     branches: [main]
-    paths: [release/VERSION]
+    paths: [release/VERSION, release/NOTES.md]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(tr -d '[:space:]' < release/VERSION)
-          if gh release view "$version" > /dev/null 2>&1; then echo "$version is already there"; exit 0; fi
+          if gh release view "$version" > /dev/null 2>&1; then gh release edit "$version" --notes-file release/NOTES.md; exit 0; fi
           mkdir out
           pack() { git archive --format=zip -o "out/$1" "HEAD:release/Android Auto app/$2" AndroidAuto ABERAHAM.exe upgrade upgrade.lgu; }
           pack Android-Auto-USB-stick.zip "USB stick"
