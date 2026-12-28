@@ -1,6 +1,6 @@
-/* i40emu - minimal full-system emulator for the LG GEN15 head unit (RMI Alchemy Au13xx, MIPS32 LE, Windows CE 6).
+/* gen15emu - minimal full-system emulator for the LG GEN15 head unit (RMI Alchemy Au13xx, MIPS32 LE, Windows CE 6).
  * Without arguments it opens the start window (home.c).
- * For development: i40emu <NK.bin> <million instructions, 0 = no end> <memory dump file or NUL> <drive.img>, with I40_... settings, see main().
+ * For development: gen15emu <NK.bin> <million instructions, 0 = no end> <memory dump file or NUL> <drive.img>, with GEN15_... settings, see main().
  * The CPU core is a plain interpreter: TLB, exceptions, branch-likely, LL/SC. Devices are stubs that grow as needed.
  */
 #define _FILE_OFFSET_BITS 64
@@ -449,7 +449,7 @@ static void pace(void) { win_wait((double)icount / IPS - win_time()); }         
 static u8 *lcd_line(int y) { return reg(0x15000004) >> 31 ? hostptr(reg(0x1500010c) + (u32)y * ((reg(0x15000108) >> 8) & 0x1fff)) : 0; }
 static int run(u64 limit);
 static void cpu_main(void) { run(run_limit); }
-/* scripted taps: I40_TAPS="seconds:x,y seconds:x,y ..." each held for 0.35 s; I40_SHOTS="seconds seconds ..." saves the screen */
+/* scripted taps: GEN15_TAPS="seconds:x,y seconds:x,y ..." each held for 0.35 s; GEN15_SHOTS="seconds seconds ..." saves the screen */
 static double tap_t[64]; static int tap_x[64], tap_y[64], tap_n; static double shot_t[64]; static int shot_n, shot_i; static const char *shot_base = "shot";
 /* Stand-in for the audio/power microcontroller. Frames both ways: AA cmdH cmdL len data... xor(all).
    Requests 02xx are answered by 82xx. The car numbers are in package.c, 1 = Hyundai "VF" (i40). */
@@ -463,7 +463,7 @@ static void micom_send(int cmd, const u8 *d, int n, double delay)
     for (int i = 0; i < k; i++) x ^= b[i]; b[k++] = x;
     mc_q[mc_qh & 63].n = k; mc_q[mc_qh & 63].at = icount + (u64)(delay * IPS); mc_qh++;
 }
-static double st_t[32]; static int st_v[32], st_n, st_i;   /* scripted car status: I40_STATUS="seconds:value ...", bit 0x10 = reverse gear */
+static double st_t[32]; static int st_v[32], st_n, st_i;   /* scripted car status: GEN15_STATUS="seconds:value ...", bit 0x10 = reverse gear */
 volatile int status_now = -1;                         /* set from the live window's control file */
 static void micom_status(int v)                       /* 8353 = one status signal changed: number, on/off */
 {
@@ -659,27 +659,27 @@ int main(int argc, char **argv)
     if (home) card = radio.drive; else if (argc > 4 && strcmp(argv[4], "-")) { card = fopen(argv[4], "r+b"); if (!card) { printf("cannot open card image\n"); return 1; } }
     if (card) { fseeko(card, 0, SEEK_END); card_blocks = (u32)(ftello(card) / 512); }
     if (argc > 7) { trace_lo = strtoul(argv[5], 0, 16); trace_hi = strtoul(argv[6], 0, 16); trace_n = atoi(argv[7]); }
-    if (getenv("I40_TAPS")) { char *q = getenv("I40_TAPS"); int k; while (tap_n < 64 && sscanf(q, " %lf:%d,%d%n", &tap_t[tap_n], &tap_x[tap_n], &tap_y[tap_n], &k) == 3) { q += k; tap_n++; } }
-    if (getenv("I40_SHOTS")) { char *q = getenv("I40_SHOTS"); int k; while (shot_n < 64 && sscanf(q, " %lf%n", &shot_t[shot_n], &k) == 1) { q += k; shot_n++; } if (getenv("I40_SHOTBASE")) shot_base = getenv("I40_SHOTBASE"); }
-    eh_drop(); if (getenv("I40_PHONE")) phone_start(atoi(getenv("I40_PHONE")));                /* port of usbphone.py */
-    if (getenv("I40_BT")) { bt_on = 1; phone_open(2, atoi(getenv("I40_BT"))); } if (getenv("I40_BTLOG")) bt_log = 1;       /* port of btphone.py */
-    if (getenv("I40_USBFAULT")) sscanf(getenv("I40_USBFAULT"), "%d,%d", &eh_f1, &eh_f2); if (getenv("I40_USBLOG")) eh_log = 1; if (getenv("I40_USBPORT")) eh_first = atoi(getenv("I40_USBPORT")) == 1;
-    if (getenv("I40_TSWAP")) tswap = atoi(getenv("I40_TSWAP"));
-    if (getenv("I40_STATUS")) { char *q = getenv("I40_STATUS"); int k; while (st_n < 32 && sscanf(q, " %lf:%i%n", &st_t[st_n], &st_v[st_n], &k) == 2) { q += k; st_n++; } }
-    if (getenv("I40_KEYS")) { char *q = getenv("I40_KEYS"); int k; while (key_n < 64 && sscanf(q, " %lf:%d%n", &key_t[key_n], &key_c[key_n], &k) == 2) { q += k; key_n++; } }
-    if (getenv("I40_KEYPIN")) kx_pin = atoi(getenv("I40_KEYPIN"));
-    if (getenv("I40_THD")) sc_thd = strtoul(getenv("I40_THD"), 0, 16);
-    if (getenv("I40_CODEC")) codec_log = 1;
-    if (getenv("I40_CAR")) sscanf(getenv("I40_CAR"), "%i,%i,%i,%i,%i,%i", &mc_opt, &mc_buyer, &mc_status, &mc_boot, &mc_src, &mc_car);   /* option number, buyer, status bits, boot state, audio source, car number */
-    if (getenv("I40_PCS")) pc_trace = atol(getenv("I40_PCS"));
-    if (getenv("I40_TRACE_FROM")) trace_from = (u64)(atof(getenv("I40_TRACE_FROM")) * IPS);
-    if (getenv("I40_SYS")) sc_from = (u64)(atof(getenv("I40_SYS")) * IPS);
+    if (getenv("GEN15_TAPS")) { char *q = getenv("GEN15_TAPS"); int k; while (tap_n < 64 && sscanf(q, " %lf:%d,%d%n", &tap_t[tap_n], &tap_x[tap_n], &tap_y[tap_n], &k) == 3) { q += k; tap_n++; } }
+    if (getenv("GEN15_SHOTS")) { char *q = getenv("GEN15_SHOTS"); int k; while (shot_n < 64 && sscanf(q, " %lf%n", &shot_t[shot_n], &k) == 1) { q += k; shot_n++; } if (getenv("GEN15_SHOTBASE")) shot_base = getenv("GEN15_SHOTBASE"); }
+    eh_drop(); if (getenv("GEN15_PHONE")) phone_start(atoi(getenv("GEN15_PHONE")));                /* port of usbphone.py */
+    if (getenv("GEN15_BT")) { bt_on = 1; phone_open(2, atoi(getenv("GEN15_BT"))); } if (getenv("GEN15_BTLOG")) bt_log = 1;       /* port of btphone.py */
+    if (getenv("GEN15_USBFAULT")) sscanf(getenv("GEN15_USBFAULT"), "%d,%d", &eh_f1, &eh_f2); if (getenv("GEN15_USBLOG")) eh_log = 1; if (getenv("GEN15_USBPORT")) eh_first = atoi(getenv("GEN15_USBPORT")) == 1;
+    if (getenv("GEN15_TSWAP")) tswap = atoi(getenv("GEN15_TSWAP"));
+    if (getenv("GEN15_STATUS")) { char *q = getenv("GEN15_STATUS"); int k; while (st_n < 32 && sscanf(q, " %lf:%i%n", &st_t[st_n], &st_v[st_n], &k) == 2) { q += k; st_n++; } }
+    if (getenv("GEN15_KEYS")) { char *q = getenv("GEN15_KEYS"); int k; while (key_n < 64 && sscanf(q, " %lf:%d%n", &key_t[key_n], &key_c[key_n], &k) == 2) { q += k; key_n++; } }
+    if (getenv("GEN15_KEYPIN")) kx_pin = atoi(getenv("GEN15_KEYPIN"));
+    if (getenv("GEN15_THD")) sc_thd = strtoul(getenv("GEN15_THD"), 0, 16);
+    if (getenv("GEN15_CODEC")) codec_log = 1;
+    if (getenv("GEN15_CAR")) sscanf(getenv("GEN15_CAR"), "%i,%i,%i,%i,%i,%i", &mc_opt, &mc_buyer, &mc_status, &mc_boot, &mc_src, &mc_car);   /* option number, buyer, status bits, boot state, audio source, car number */
+    if (getenv("GEN15_PCS")) pc_trace = atol(getenv("GEN15_PCS"));
+    if (getenv("GEN15_TRACE_FROM")) trace_from = (u64)(atof(getenv("GEN15_TRACE_FROM")) * IPS);
+    if (getenv("GEN15_SYS")) sc_from = (u64)(atof(getenv("GEN15_SYS")) * IPS);
     int n = load_nk(home ? radio.nk : fopen(argv[1], "rb"));
     if (n < 0) { printf("cannot load image (%d)\n", n); return 1; }
     printf("loaded %d records, starting at %08x\n", n, pc);
     run_limit = home ? 0 : (u64)atoll(argv[2]) * 1000000ull;
-    const char *title = home ? radio.title : getenv("I40_WINDOW");
-    if (title) { windowed = 1; setvbuf(stdout, 0, _IOLBF, 4096); WinApi a = { cpu_main, lcd_line, &touch_down, &touch_x, &touch_y, &quit, kx_request, home || getenv("I40_KEYBAR") }; if (!run_limit) run_limit = ~0ull; win_run(&a, title); if (home) { if (card) fclose(card); win_done(); return 0; } }
+    const char *title = home ? radio.title : getenv("GEN15_WINDOW");
+    if (title) { windowed = 1; setvbuf(stdout, 0, _IOLBF, 4096); WinApi a = { cpu_main, lcd_line, &touch_down, &touch_x, &touch_y, &quit, kx_request, home || getenv("GEN15_KEYBAR") }; if (!run_limit) run_limit = ~0ull; win_run(&a, title); if (home) { if (card) fclose(card); win_done(); return 0; } }
     else run(run_limit);
     dump_state("stopped"); printf("card: %llu blocks read, %llu written, %llu DMA descriptors\n", (unsigned long long)sd_blocks_rd, (unsigned long long)sd_blocks_wr, (unsigned long long)dma_descs);
     printf("usb: %llu out %llu in %llu setup %llu failed, damaged: %llu last words, %llu whole words\n", (unsigned long long)eh_n[0], (unsigned long long)eh_n[1], (unsigned long long)eh_n[2], (unsigned long long)eh_n[7], (unsigned long long)eh_n[5], (unsigned long long)eh_n[6]);

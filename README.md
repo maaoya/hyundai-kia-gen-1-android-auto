@@ -4,13 +4,13 @@
 
 # Hyundai/Kia Gen1 Android Auto
 
-**Google Maps from your phone on the factory radio of the Hyundai i40, with all its own software still in place.<br>Plus an emulator that runs 11 Hyundai and Kia radios on your PC.**
+**Google Maps from your phone on the factory radio of your Hyundai or Kia, with all its own software still in place.<br>Plus an emulator that runs 11 Hyundai and Kia radios on your PC.**
 
 by: Claude and معاوية السامرائي
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/stock-radio.png" alt="The original radio screen of the Hyundai i40"></td>
+    <td width="50%"><img src="docs/images/stock-radio.png" alt="The original screen of a Hyundai radio"></td>
     <td width="50%"><img src="docs/images/android-auto.png" alt="Android Auto with Google Maps on the same radio"></td>
   </tr>
   <tr>
@@ -24,7 +24,7 @@ by: Claude and معاوية السامرائي
 </div>
 
 > [!WARNING]
-> **Experimental, and for the Hyundai i40 only so far.** It has been tested on an emulated radio on a PC, and it has worked in one real i40 so far (December 2026, with a Galaxy S23 Ultra).
+> **Experimental.** So far it has worked in one real car, a Hyundai i40 (December 2026, with a Galaxy S23 Ultra). The version with the choice between Hyundai and Kia, and everything about Kia, has only been tested on emulated radios on a PC.
 > You use it at your own risk. Install and test it only while parked.
 
 ## What you get
@@ -40,20 +40,38 @@ To download everything, press the green **Code** button at the top of this page,
 ### The app
 
 - The **MAP** button of the radio opens Google Maps from your phone, with touch and spoken directions. The **NAV** button opens the app's main screen, with **Radio off**, **Disconnect** and the settings.
-- The map turns **dark at night** and bright by day by itself, like Hyundai's own map.
+- It looks like the radio it runs on: **blue for Hyundai, grey and red for Kia**. You choose during the installation.
+- The map turns **dark at night** and bright by day by itself, like the radio's own map.
 - **Nothing has to be installed on the phone.** The radio talks straight to the Android Auto that is already there, over the USB cable, like a new car does.
 - **Music, news and podcasts** from Android Auto play through the car. FM goes silent by itself, and the **RADIO** button brings it back.
-- The **voice button on the steering wheel** opens Google Assistant while the phone is connected. Otherwise it is Hyundai's voice control, as before.
+- The **voice button on the steering wheel** opens Google Assistant while the phone is connected. Otherwise it is the radio's own voice control, as before.
 - The sound of phone calls goes over Bluetooth as before. While Android Auto is on the screen, the map stays there and Android Auto shows the call.
-- It is a normal Windows CE program that runs beside Hyundai's software. No Hyundai file is changed, replaced or deleted.
-- Hyundai's navigation is closed after the start of the radio, and Google Maps takes its place. Its files stay on the radio, and you can switch it on again in the settings of the app.
+- It is a normal Windows CE program that runs beside the radio's own software. None of the radio's files is changed, replaced or deleted.
+- The radio's own navigation is closed after the start, and Google Maps takes its place. Its files stay on the radio, and you can switch it on again in the settings of the app.
 - You can remove it again with the same USB stick.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/app-hyundai.png" alt="Main screen of the app on a Hyundai radio, blue"></td>
+    <td width="50%"><img src="docs/images/app-kia.png" alt="Main screen of the app on a Kia radio, grey and red"></td>
+  </tr>
+  <tr>
+    <th>The app on a Hyundai</th>
+    <th>The app on a Kia</th>
+  </tr>
+</table>
 
 ### Which radio
 
-The app is for the **Hyundai i40 with the first generation ("Gen1") factory navigation radio made by LG**. It runs Windows CE 6, and its own files call it GEN15. Radios called GEN10 are older, have different hardware and do not work.
+The app is for Hyundai and Kia cars with the **first generation ("Gen1") factory navigation radio made by LG**. It runs Windows CE 6, and its own files call it GEN15. Radios called GEN10 are older, have different hardware and do not work.
 
-Other Hyundai and Kia cars have the same kind of radio, but the app has not been tested with their software. Please do not install it in one of them yet. You can run those radios in the [emulator](#gen15-radio-emulator).
+| Car | Tested |
+|---|---|
+| Hyundai i40 | In one real car, and in the emulator |
+| Kia Optima, Kia cee'd | Only in the emulator, never in a real car |
+| Other cars with this radio | Not tested with this version |
+
+Before it changes anything, the setup checks the radio's main program. If that is not the tested version, it stops. This does not replace a test in your car: if you are the first with your model, do the two checks after the installation with special care, and please tell us how it went in the [issues](https://github.com/maaoya/hyundai-kia-gen-1-android-auto/issues).
 
 ## Install Android Auto
 
@@ -77,7 +95,7 @@ upgrade
 upgrade.lgu
 ```
 
-Do not use a stick that has a Hyundai update on it.
+Do not use a stick that has an official Hyundai or Kia update on it.
 
 ### 3. Install it on the radio
 
@@ -90,19 +108,23 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
   </tr>
   <tr>
     <td><img src="docs/images/install-2-install.png" alt="Setup page of Android Auto, the Install button is marked"></td>
-    <td><b>2. Touch Install.</b><br><br>This is the setup of this project, not a Hyundai update.</td>
+    <td><b>2. Touch Install.</b><br><br>This is the setup of this project, not an update from Hyundai or Kia.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/install-3-agree.png" alt="Page with the warning, the Agree button is marked"></td>
-    <td><b>3. Read the page and touch Agree.</b></td>
+    <td><img src="docs/images/install-3-make.png" alt="Page with the question Hyundai or Kia, and a button for each"></td>
+    <td><b>3. Touch the make of your car.</b><br><br>The app then looks like its radio. You can change this later with Update.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/install-4-restart.png" alt="Progress bar while installing"></td>
-    <td><b>4. Wait.</b><br><br>The radio restarts by itself at the end. Until then, leave the radio on and the stick in.</td>
+    <td><img src="docs/images/install-4-agree.png" alt="Page with the warning, the Agree button is marked"></td>
+    <td><b>4. Read the page and touch Agree.</b></td>
   </tr>
   <tr>
-    <td><img src="docs/images/install-5-ready.png" alt="Android Auto page that asks for the phone"></td>
-    <td><b>5. Take the stick out when the radio is on again, and press MAP.</b><br><br>Unlock the phone and connect it with the cable. The first time, look at the phone and allow what Android Auto asks. Google Maps opens on the radio.</td>
+    <td><img src="docs/images/install-5-restart.png" alt="Progress bar while installing"></td>
+    <td><b>5. Wait.</b><br><br>The radio restarts by itself at the end. Until then, leave the radio on and the stick in.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/install-6-ready.png" alt="Android Auto page that asks for the phone"></td>
+    <td><b>6. Take the stick out when the radio is on again, and press MAP.</b><br><br>Unlock the phone and connect it with the cable. The first time, look at the phone and allow what Android Auto asks. Google Maps opens on the radio.</td>
   </tr>
 </table>
 
@@ -133,8 +155,8 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
 - **The radio does not restart by itself:** hold EJECT, then press and turn the volume knob.
 - **"No phone connected":** use another cable (many cables only charge), use the USB socket that the radio reads music from, and plug the phone in again.
 - **It stays at "Connecting to your phone":** unlock the phone and look at its screen. Android Auto may be waiting for an answer there.
-- **The setup does not find the picture decoder:** copy `NK_ActiveSync\NK.bin` from an official Hyundai update next to `Setup.exe` on the stick and try again. Normally the radio already has this file.
-- **The clock of the radio is wrong:** Hyundai's navigation may be what sets it. Press **NAV**, touch **Settings**, switch **Hyundai navigation** on and start the radio once without the phone.
+- **The setup does not find the picture decoder:** copy `NK_ActiveSync\NK.bin` from an official update of your car's make next to `Setup.exe` on the stick and try again. Normally the radio already has this file.
+- **The clock of the radio is wrong:** the radio's own navigation may be what sets it. Press **NAV**, touch **Settings**, switch **Hyundai navigation** or **Kia navigation** on and start the radio once without the phone.
 
 </details>
 
@@ -149,21 +171,23 @@ Park the car and leave the radio on until the end. Plug in the stick and wait 10
 - **Radio off** on the main screen silences the radio, with or without a phone. It stays that way after a restart, until you press **RADIO** or touch **Radio on**. While the radio starts, FM can be heard for a few seconds.
 - Press the voice button on the steering wheel to talk to Google Assistant.
 - The voice of a phone call never goes through the cable; Android Auto always uses Bluetooth for it. Pair the phone with the radio once: **SETUP**, **Bluetooth**, **Search for Bluetooth devices**.
-- When somebody calls while Android Auto is on the screen, it stays there and shows the call. **PHONE** answers the call and opens Hyundai's call page. On all other screens, Hyundai's call page opens by itself.
+- When somebody calls while Android Auto is on the screen, it stays there and shows the call. **PHONE** answers the call and opens the radio's own call page. On all other screens, that page opens by itself.
 
 **Settings** on the main screen has an **About** page and these switches:
 
 | Switch | At first | What it does |
 |---|---|---|
-| Hyundai navigation | Off | On: Hyundai's own navigation starts with the radio, and **MAP** opens it while no phone is connected. Works from the next start of the radio |
+| Hyundai navigation / Kia navigation | Off | On: the radio's own navigation starts with the radio, and **MAP** opens it while no phone is connected. Works from the next start of the radio |
 | Music from Android Auto | On | Off: the phone plays its music itself or over Bluetooth. Android Auto connects again for a moment when you change it |
-| Google on the voice button | On | Off: the voice button is always Hyundai's voice control |
+| Google on the voice button | On | Off: the voice button is always the radio's own voice control |
 | Connect when the radio starts | On | Off: the app connects when you press **MAP** or **NAV** |
 | Open when the phone connects | Off | On: Android Auto comes on the screen by itself |
 
 ### Update or remove it
 
-Do the same as for installing, but touch **Update** or **Remove** on the setup page. The radio restarts by itself. After **Remove**, only Hyundai's own files are left on the radio.
+Do the same as for installing, but touch **Update** or **Remove** on the setup page. **Update** asks again whether the car is a Hyundai or a Kia. The radio restarts by itself. After **Remove**, only the radio's own files are left.
+
+If you have the first version, the one for the i40 only: **Update** keeps your settings. The phone sees the car under a new name then and may ask for permission once more.
 
 If the map does not open, leave the radio on, unplug the phone, plug in the stick and touch **Save log** on the same page. The reports are then on the stick, in the folder `AndroidAuto\LOGS`.
 

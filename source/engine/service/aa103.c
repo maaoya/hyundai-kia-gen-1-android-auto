@@ -1,4 +1,4 @@
-/* i40 Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
+/* Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
 /* The encrypted Android Auto session after AUTH_COMPLETE, cut down to what a map needs: picture, touch, spoken guidance.
  * Included into HyundaiDiag103.c after tls103.c.
  *
@@ -129,7 +129,7 @@ static DWORD sd_audio(BYTE*o,DWORD p,DWORD ch,DWORD type,DWORD rate,DWORD chans)
 #define KEY_ASSISTANT 84UL                                               /* the voice button: the Assistant listens */
 static DWORD sd_nomus;
 static DWORD sd_build(BYTE*o){
- BYTE a[96],b[64],c[32];DWORD p=0,na,nb,nc;
+ BYTE a[96],b[64],c[32];DWORD p=0,na,nb,nc;const char*make;
  nc=pf(c,0,1,800);nc=pf(c,nc,2,480);                              /* TouchConfig */
  nb=pf(b,0,1,KEY_NAVIGATION);nb=pf(b,nb,1,KEY_ASSISTANT);nb=pf(b,nb,1,87);nb=pf(b,nb,1,88);nb=pm(b,nb,2,c,nc);                  /* InputChannel: supported_keycodes, touch_screen_config */
  na=pf(a,0,1,1);na=pm(a,na,4,b,nb);p=pm(o,p,1,a,na);
@@ -148,8 +148,8 @@ static DWORD sd_build(BYTE*o){
  nc=pf(c,0,1,16000);nc=pf(c,nc,2,16);nc=pf(c,nc,3,1);nb=pf(b,0,1,1);nb=pm(b,nb,2,c,nc);nb=pf(b,nb,3,1);
  na=pf(a,0,1,7);na=pm(a,na,5,b,nb);p=pm(o,p,1,a,na);
 #endif
- p=ps(o,p,2,"Hyundai i40");p=ps(o,p,3,"i40");p=ps(o,p,4,"2013");p=ps(o,p,5,"0");p=pf(o,p,6,1);
- p=ps(o,p,7,"Hyundai");p=ps(o,p,8,"GEN15");p=ps(o,p,9,"103");p=ps(o,p,10,"1.03");p=pf(o,p,11,0);p=pf(o,p,12,0);p=ps(o,p,13,"Hyundai i40");
+ make=ctl&&ctl->kia?"Kia":"Hyundai";p=ps(o,p,2,make);p=ps(o,p,3,"Gen1");p=ps(o,p,4,"2013");p=ps(o,p,5,"0");p=pf(o,p,6,1);
+ p=ps(o,p,7,make);p=ps(o,p,8,"GEN15");p=ps(o,p,9,"103");p=ps(o,p,10,"1.03");p=pf(o,p,11,0);p=pf(o,p,12,0);p=ps(o,p,13,make);
  return p;
 }
 static void control_msg(DWORD id,const BYTE*b,DWORD n){

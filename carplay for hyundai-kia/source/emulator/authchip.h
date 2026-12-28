@@ -1,7 +1,7 @@
 /* A stand-in for the Apple chip in the emulated radio: an I2C device at address 0x11 on the two pins of the radio's driver I2CBus.dll
- * (GPIO register sets of 32 pins: bit 20 is the clock, bit 21 the data line). Included into i40emu.c by build.py here. GPL-3.0.
+ * (GPIO register sets of 32 pins: bit 20 is the clock, bit 21 the data line). Included into gen15emu.c by build.py here. GPL-3.0.
  * It has the registers of a chip 2.0B with a made-up certificate and can sign one text only, the one of the chip check: enough to test
- * our program. No iPhone would accept it, and it is not meant to be. I40_CHIP=1 switches it on, 2: it never answers, 3: it answers but does not sign. */
+ * our program. No iPhone would accept it, and it is not meant to be. GEN15_CHIP=1 switches it on, 2: it never answers, 3: it answers but does not sign. */
 #include "authchip_data.h"                                                  /* made by gen_authchip.py */
 static int ac_on = -1, ac_scl = 1, ac_sda = 1, ac_bit, ac_state, ac_pull, ac_reading, ac_own, ac_pos; static u8 ac_byte, ac_reg, ac_buf[160], ac_ask[20], ac_ctl; static double ac_ready, ac_awake;
 static double ac_now(void) { return (double)icount / IPS; }
@@ -48,7 +48,7 @@ static void ac_pins(int scl, int sda) {
 static int ac_bank = -1;
 /* off: 0x00-0x0c = pins up, 0x10-0x1c = pins down, reading 0x00-0x0c = what the pins are */
 static void ac_write(u32 off, u32 v) {
-    int up = off < 0x10; if (ac_on < 0) ac_on = getenv("I40_CHIP") ? atoi(getenv("I40_CHIP")) : 0;
+    int up = off < 0x10; if (ac_on < 0) ac_on = getenv("GEN15_CHIP") ? atoi(getenv("GEN15_CHIP")) : 0;
     if (!ac_on || off >= 0x20 || (v != 1u << 20 && v != 1u << 21) || cur_pc < 0xc08a0000u || cur_pc >= 0xc08a4000u) return;
     if (ac_bank < 0) { ac_bank = off >> 2 & 3; printf("[chip] on pins %d and %d\n", ac_bank * 32 + 20, ac_bank * 32 + 21); }
     if (v == 1u << 20) ac_pins(up, ac_sda); else ac_pins(ac_scl, up);

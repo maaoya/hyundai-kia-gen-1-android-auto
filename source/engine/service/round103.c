@@ -1,4 +1,4 @@
-/* i40 Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
+/* Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
 /* USB103 v3: several attempts with one driver load, a verdict per attempt,
  * and an optional copy of the reports to a USB stick at the end.
  * Included into HyundaiDiag103.c after aa103.c. gen0 and round_no are

@@ -1,4 +1,4 @@
-/* i40 fast variant of the engine's hy_tls.c (Hyundai-Gen15-AA-Mod, GPL-3.0): ChaCha20-Poly1305 first (this processor has no AES
+/* Fast variant of the engine's hy_tls.c (Hyundai-Gen15-AA-Mod, GPL-3.0): ChaCha20-Poly1305 first (this processor has no AES
  * hardware), block copies instead of single bytes. Changed 2026-12-27. */
 #include "hy_tls.h"
 #include "mbedtls/ssl.h"

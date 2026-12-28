@@ -1,4 +1,4 @@
-APPLE CHIP CHECK FOR THE i40
+APPLE CHIP CHECK FOR HYUNDAI AND KIA
 
 This does not install CarPlay. It only asks the radio whether it has
 the Apple chip that CarPlay needs. Nothing on the radio is changed.

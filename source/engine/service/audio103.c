@@ -1,4 +1,4 @@
-/* i40 Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
+/* Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
 /* Spoken guidance on the radio. Included into HyundaiDiag103.c after aa103.c.
  *
  * The radio has two wave devices (from its own programs): 0 = where Blue.exe plays Bluetooth music (stereo; heard

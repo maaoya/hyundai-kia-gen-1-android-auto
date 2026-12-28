@@ -1,4 +1,4 @@
-The Android Auto engine for the i40 (LG GEN15 radio)
+The Android Auto engine for Hyundai and Kia (LG GEN15 radio)
 
 A modified version of Hyundai-Gen15-AA-Mod 0.7.1, Copyright (C) 2026 kvonloraque, GPL-3.0
 (https://github.com/kvonloraque/Hyundai-Gen15-AA-Mod). Last modified 2026-12-28. GPL-3.0 applies to this version as well.
@@ -28,7 +28,7 @@ service\  -> HyundaiDiag103.exe (build_service.py)
     With NAVCTL.no_music (a switch in the app's settings) the music channel is not offered: the phone plays its music itself.
   - The voice button of the steering wheel is sent to the phone as key 84 (NAVCTL.assist): it opens the Assistant.
   - Other keys from the app (NAVCTL.key): 87 and 88 are the next and the previous song.
-  - Day and night (sensor 10): the app decides as the radio does for its own map (NAVCTL.night, night_tick in app\i40aa.c), and the phone
+  - Day and night (sensor 10): the app decides as the radio does for its own map (NAVCTL.night, night_tick in app\hkaa.c), and the phone
     is told at the start and at every change. The original always said "day".
   - Google Maps is opened on the phone (key 65538) when the connection starts and each time MAP is pressed.
   - Data is decrypted in place and written straight into the player's ring buffer; frames are parsed without a copy.

@@ -1,4 +1,4 @@
-/* i40 Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
+/* Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
 /* USB103 launcher part: TLS handshake over the Android Auto control channel
  * (USB100 code; differences: head-unit files hu_cert.der + hu_key.der are
  * required, phone_ca.der / phone_name.txt optional for the verify-none

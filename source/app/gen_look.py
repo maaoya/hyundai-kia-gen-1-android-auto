@@ -1,4 +1,4 @@
-"""Makes look_data.h: the back arrow and the "by" line as small masks (16 steps of cover), and the measured text sizes.
+"""Makes look_data.h: the two back arrows and the "by" line as small masks (16 steps of cover), and the measured text sizes.
 Windows CE cannot join Arabic letters, so that line is drawn here on the PC. usage: gen_look.py <HDR.ttf> [preview.png]"""
 import subprocess, sys, tempfile
 from pathlib import Path
@@ -18,9 +18,17 @@ def arrow():
     im = Image.composite(im, m, cut); return im.resize((40, 28), Image.LANCZOS)
 
 
+def arrow_kia():
+    """The same for the Kia look: thinner, and with small corners."""
+    im = Image.new("L", (40 * S, 28 * S)); d = ImageDraw.Draw(im); p = lambda *a: [round(v * S) for v in a]
+    d.rounded_rectangle(p(-20, 5, 38.5, 26.5), 7 * S, 255); d.rounded_rectangle(p(-20, 10, 33, 21), 2.5 * S, 0)
+    d.rectangle(p(-1, 0, 4.9, 28), 0); d.rectangle(p(0, 0, 13.9, 20.9), 0); d.polygon(p(0, 7.5, 14, 0, 14, 15), 255)
+    return im.resize((40, 28), Image.LANCZOS)
+
+
 def credit(font):
     """by: Claude and (name) - set by Windows itself, which joins the Arabic letters correctly."""
-    out = Path(tempfile.gettempdir()) / "i40_credit.png"
+    out = Path(tempfile.gettempdir()) / "aa_credit.png"
     ps = r'''
 param($font, $out)
 Add-Type -AssemblyName System.Drawing
@@ -37,7 +45,7 @@ $s = 'by: Claude and '; $g.DrawString($s, $latin, $w, 16, $base - (Asc $latin), 
 $n = $g.MeasureString($name, $arab, 9999, $r).Width; $g.DrawString($name, $arab, $w, $x + $n, $base - (Asc $arab), $r)
 $g.Dispose(); $b.Save($out)
 '''
-    f = Path(tempfile.gettempdir()) / "i40_credit.ps1"; f.write_text(ps, encoding="utf-8-sig")
+    f = Path(tempfile.gettempdir()) / "aa_credit.ps1"; f.write_text(ps, encoding="utf-8-sig")
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(f), str(font), str(out)], check=True)
     im = Image.open(out).convert("L"); l, t, r, b = im.getbbox(); l, t = l // S * S, t // S * S; w, h = -(-(r - l) // S), -(-(b - t) // S)
     return im.crop((l, t, l + w * S, t + h * S)).resize((w, h), Image.LANCZOS)
@@ -53,7 +61,7 @@ a, c = arrow(), credit(Path(sys.argv[1]))
 (HERE / "look_data.h").write_text("/* made by gen_look.py - do not edit */\n"
     "/* sizes and positions measured on the stock pages */\n"
     "enum { LOOK_PX_BODY = 26, LOOK_PX_TITLE = 48, LOOK_PX_SMALL = 21, LOOK_TITLE_Y = 54, LOOK_BAR_TEXT = 6, LOOK_HALF_LINE = 18 };\n"
-    "#ifndef LOOK_QUALITY\n#define LOOK_QUALITY 4\n#endif\n" + c_mask("M_BACK", a) + "#ifdef LOOK_CREDIT\n" + c_mask("M_CREDIT", c) + "#endif\n")
+    "#ifndef LOOK_QUALITY\n#define LOOK_QUALITY 4\n#endif\n" + c_mask("M_BACK", a) + c_mask("M_KIA", arrow_kia()) + "#ifdef LOOK_CREDIT\n" + c_mask("M_CREDIT", c) + "#endif\n")
 print("arrow", a.size, "credit", c.size)
 if len(sys.argv) > 2:
     p = Image.new("L", (max(c.width, 160) + 20, 200)); p.paste(c.resize((c.width, c.height)), (10, 10)); p.paste(a.resize((160, 112)), (10, 70)); p.resize((p.width * 2, p.height * 2), Image.LANCZOS).save(sys.argv[2])

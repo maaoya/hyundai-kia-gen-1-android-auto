@@ -1,6 +1,6 @@
-# CarPlay for the i40
+# CarPlay for Hyundai and Kia
 
-Apple CarPlay with a cable on the Hyundai i40's LG GEN15 radio. This folder is separate from the Android Auto app and changes nothing in it.
+Apple CarPlay with a cable on the LG GEN15 radio of Hyundai and Kia cars. This folder is separate from the Android Auto app and changes nothing in it.
 
 **State on 28 December 2026: there is no CarPlay to install yet.** The research says it looks possible without extra hardware. Ready to try in the car is a small check program that finds out whether the one part we cannot replace is there: Apple's chip.
 

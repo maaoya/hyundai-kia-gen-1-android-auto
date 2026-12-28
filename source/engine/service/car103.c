@@ -1,4 +1,4 @@
-/* i40 Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
+/* Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
 /* USB103 stage 2 ("car" on the command line): Android Auto as a background service for the MAP-button launcher.
  * Included into HyundaiDiag103.c after round103.c. No message boxes; waits for the phone by itself and connects again by itself.
  * The picture (player process) exists only while the launcher wants it - the phone is told with VIDEO_FOCUS, the session stays up.

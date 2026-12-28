@@ -10,7 +10,7 @@ usage: btphone.py [--port 5399] [--real] [--control file] [--songs file] [--adb 
   --book           a text file with the phone book, one contact per line: name | number | number ...  (without it: the one below, never the real phone's)
   --new            the radio does not know the phone yet; it does not try to connect by itself
   --log            every message of the chip
-Start it first, then the emulator with I40_BT=5399 in the environment. Nothing of this uses the PC's own Bluetooth: the chip in the radio is a
+Start it first, then the emulator with GEN15_BT=5399 in the environment. Nothing of this uses the PC's own Bluetooth: the chip in the radio is a
 whole one, with a radio part of its own, so it is played here from the serial line up. Everything stays on this PC and the phone.
 
 Layers, from the serial line up:  Bcsp (CSR's serial protocol) - Chip (start-up settings, HCI commands) - Phone (L2CAP, SDP, RFCOMM with

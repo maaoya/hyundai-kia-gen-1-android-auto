@@ -1,4 +1,4 @@
-/* Apple chip check for the i40 (LG GEN15 radio). GPL-3.0.
+/* Apple chip check for Hyundai and Kia (LG GEN15 radio). GPL-3.0.
  * CarPlay starts only if the car can prove itself with an Apple authentication chip. The radio has the software for one (its USB program
  * USBware.dll uses it for iPods). This program asks the chip in the real car who it is and lets it sign 20 known bytes, once.
  * It installs nothing and changes nothing on the radio. The only file it writes is CHIP.TXT on the USB stick.
@@ -61,7 +61,7 @@ static void put_hex(const BYTE *p, DWORD n) { static const char h[] = "012345678
 static const char *generation(void) { return id[0] == 3 ? "2.0B" : id[0] == 5 ? "2.0C" : id[0] == 7 ? "3.0" : "unknown type"; }
 static void report(int r) {
     static const char *const what[] = {"I2C1: could not be opened", "the chip does not answer", "the chip answers, but its certificate could not be read", "the chip answers, but did not sign", "OK"};
-    put("Apple chip check for the i40\r\nresult: "); put(what[r]); put("\r\nregisters 00-07: "); put_hex(id, 8);
+    put("Apple chip check for Hyundai/Kia\r\nresult: "); put(what[r]); put("\r\nregisters 00-07: "); put_hex(id, 8);
     put("\r\ngeneration: "); put(r > NO_CHIP ? generation() : "-"); put("\r\nprotocol: "); put_dec(id[2]); put("."); put_dec(id[3]);
     put("\r\nstatus: "); put_hex(&status, 1); put("\r\nerror: "); put_hex(&error, 1); put("\r\nsigning ms: "); put_dec(sign_ms); put("\r\ntries: "); put_dec(tries_all);
     put("\r\nchallenge: "); put_hex(ask, sizeof ask); put("\r\nsignature: "); put_hex(sig, sig_len); put("\r\ncertificate: "); if (r > NO_CERT) put_hex(cert, cert_len); put("\r\n");

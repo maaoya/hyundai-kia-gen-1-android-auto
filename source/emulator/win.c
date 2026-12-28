@@ -1,6 +1,6 @@
-/* Live window for i40emu: shows the emulated 800x480 screen, the mouse is the finger.
+/* Live window for gen15emu: shows the emulated 800x480 screen, the mouse is the finger.
  * Control file (for scripts): write lines to control.txt next to the exe:  tap X Y | down X Y | up | key CODE | shot FILE.bmp | quit
- * The button bar under the screen stands for the keys on the car's front panel (codes of the i40 key controller). */
+ * The button bar under the screen stands for the keys on the car's front panel (codes of the radio's key controller). */
 #include <windows.h>
 #include <windowsx.h>
 #include <stdio.h>
@@ -90,7 +90,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
     return DefWindowProcA(h, m, w, l);
 }
 /* The radio restarts: a fresh copy of this program takes over, in the same place on the screen. */
-static void place(void) { char pos[64]; RECT r; GetWindowRect(wnd, &r); if (!IsIconic(wnd)) { snprintf(pos, sizeof pos, "%ld %ld %ld %ld", r.left, r.top, r.right - r.left, r.bottom - r.top); SetEnvironmentVariableA("I40_POS", pos); } }
+static void place(void) { char pos[64]; RECT r; GetWindowRect(wnd, &r); if (!IsIconic(wnd)) { snprintf(pos, sizeof pos, "%ld %ld %ld %ld", r.left, r.top, r.right - r.left, r.bottom - r.top); SetEnvironmentVariableA("GEN15_POS", pos); } }
 void win_restart(void)
 {
     STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi; if (IsWindow(wnd)) place();
@@ -101,20 +101,20 @@ void win_restart(void)
 void win_done(void)
 {
     if (after == M_RESTART) win_restart();
-    if (after == M_CARS) { wchar_t p[MAX_PATH]; STARTUPINFOW si = { sizeof si }; PROCESS_INFORMATION pi; SetEnvironmentVariableA("GEN15_RUN", 0); SetEnvironmentVariableA("I40_POS", 0); GetModuleFileNameW(0, p, MAX_PATH); CreateProcessW(p, 0, 0, 0, FALSE, 0, 0, 0, &si, &pi); }
+    if (after == M_CARS) { wchar_t p[MAX_PATH]; STARTUPINFOW si = { sizeof si }; PROCESS_INFORMATION pi; SetEnvironmentVariableA("GEN15_RUN", 0); SetEnvironmentVariableA("GEN15_POS", 0); GetModuleFileNameW(0, p, MAX_PATH); CreateProcessW(p, 0, 0, 0, FALSE, 0, 0, 0, &si, &pi); }
 }
 static DWORD WINAPI cpu_thread(void *p) { (void)p; api.cpu(); return 0; }
 void win_wait(double ahead) { if (ahead > 0.002) Sleep(ahead > 0.02 ? 20 : (DWORD)(ahead * 1000)); }
 double win_time(void) { static LARGE_INTEGER f, s; LARGE_INTEGER n; if (!f.QuadPart) { QueryPerformanceFrequency(&f); QueryPerformanceCounter(&s); } QueryPerformanceCounter(&n); return (double)(n.QuadPart - s.QuadPart) / (double)f.QuadPart; }
 void win_run(const WinApi *a, const char *title)
 {
-    api = *a; GetModuleFileNameA(0, ctl, MAX_PATH); char *s = strrchr(ctl, '\\'); strcpy(s ? s + 1 : ctl, getenv("I40_CONTROL") ? getenv("I40_CONTROL") : "control.txt"); DeleteFileA(ctl);
+    api = *a; GetModuleFileNameA(0, ctl, MAX_PATH); char *s = strrchr(ctl, '\\'); strcpy(s ? s + 1 : ctl, getenv("GEN15_CONTROL") ? getenv("GEN15_CONTROL") : "control.txt"); DeleteFileA(ctl);
     SetProcessDPIAware(); timeBeginPeriod(1);
-    WNDCLASSA c = { CS_HREDRAW | CS_VREDRAW, proc, 0, 0, GetModuleHandleA(0), LoadIconA(GetModuleHandleA(0), MAKEINTRESOURCEA(1)), LoadCursor(0, IDC_HAND), 0, 0, "i40emu" }; RegisterClassA(&c);
+    WNDCLASSA c = { CS_HREDRAW | CS_VREDRAW, proc, 0, 0, GetModuleHandleA(0), LoadIconA(GetModuleHandleA(0), MAKEINTRESOURCEA(1)), LoadCursor(0, IDC_HAND), 0, 0, "gen15emu" }; RegisterClassA(&c);
     int k = GetSystemMetrics(SM_CXSCREEN) >= 2400 ? 2 : 1; RECT r = { 0, 0, 800 * k, total() * k }; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, 0);
-    wnd = CreateWindowA("i40emu", title, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, 0, 0, c.hInstance, 0);
-    { int x, y, w, h; const char *q = getenv("I40_POS"); if (q && sscanf(q, "%d %d %d %d", &x, &y, &w, &h) == 4) SetWindowPos(wnd, 0, x, y, w, h, SWP_NOZORDER); }
-    { FILE *f = getenv("I40_PIDFILE") ? fopen(getenv("I40_PIDFILE"), "a") : 0; if (f) { fprintf(f, "%lu\n", GetCurrentProcessId()); fclose(f); } }   /* test scripts stop exactly this program by its number */
+    wnd = CreateWindowA("gen15emu", title, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, 0, 0, c.hInstance, 0);
+    { int x, y, w, h; const char *q = getenv("GEN15_POS"); if (q && sscanf(q, "%d %d %d %d", &x, &y, &w, &h) == 4) SetWindowPos(wnd, 0, x, y, w, h, SWP_NOZORDER); }
+    { FILE *f = getenv("GEN15_PIDFILE") ? fopen(getenv("GEN15_PIDFILE"), "a") : 0; if (f) { fprintf(f, "%lu\n", GetCurrentProcessId()); fclose(f); } }   /* test scripts stop exactly this program by its number */
     SetTimer(wnd, 1, 33, 0); HANDLE t = CreateThread(0, 1 << 20, cpu_thread, 0, 0, 0); MSG m;
     while (GetMessageA(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageA(&m); }
     *api.quit = 1; WaitForSingleObject(t, 5000);

@@ -1,4 +1,4 @@
-/* i40 Maps variant, 2026-12-27, GPL-3.0. Debug version only (build_service.py -DMAPLOG): why does the player end?
+/* Maps variant, 2026-12-27, GPL-3.0. Debug version only (build_service.py -DMAPLOG): why does the player end?
  * The player runs under the debugging functions of Windows CE, and everything about its run goes to MAPLOG.TXT next to this program:
  *  - before the start: the radio's picture memory (device MEM1:), free memory;
  *  - what the phone sends: codec configuration as it came, sizes and kinds of the first pictures;

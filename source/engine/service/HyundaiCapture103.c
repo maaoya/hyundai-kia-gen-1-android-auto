@@ -1,4 +1,4 @@
-/* i40 variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt.
+/* Changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt.
  * Direct link: the phone's own Android Auto is on the other end of the two bulk pipes, no app in between. */
 /* USB99: Diag88 client, AOA handshake (USB98) and an accessory client that
  * sends the Android Auto VERSION_REQUEST over bulk, all from queue-2 tasks. */

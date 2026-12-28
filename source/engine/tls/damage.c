@@ -1,4 +1,4 @@
-/* i40 Maps variant of Hyundai-Gen15-AA-Mod (GPL-3.0): how a wrong check value at the end of a TLS record is treated.
+/* Maps variant of Hyundai-Gen15-AA-Mod (GPL-3.0): how a wrong check value at the end of a TLS record is treated.
  *
  * This radio's USB can damage the first byte of the last, incomplete word of a transfer (HyundaiCapture103.c). A transfer from the
  * phone ends with a TLS record, and a TLS record ends with 16 bytes of check value: so the damage hits one of the last three bytes of

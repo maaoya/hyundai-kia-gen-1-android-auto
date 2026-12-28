@@ -1,7 +1,8 @@
-/* i40 AA - Android Auto (the map) for the Hyundai i40 GEN15 head unit, beside the stock software.
+/* Android Auto (the map) for the GEN15 radio of Hyundai and Kia cars, beside the stock software.
  *
- * Nothing of Hyundai's is replaced. This program is added as \Storage Card\System\Herbert.exe: an optional helper name
+ * Nothing of the radio's own software is replaced. This program is added as \Storage Card\System\Herbert.exe: an optional helper name
  * that the stock main program (Lisa.exe) starts by itself, if the file exists, once the navigation is running.
+ * It has two looks, Hyundai's and Kia's: setup asks for it and leaves the answer in LOOK.TXT (look.h, look_load).
  * The MAP button opens Android Auto instead of the stock map: when the stock map comes to the front, this page goes over it.
  * NAV always opens the main screen: logo, state of the connection, connect / disconnect, radio off / on, settings.
  * The stock navigation is closed until the next radio start (navi_care): its files stay as they are. If it is switched on in the settings,
@@ -21,15 +22,15 @@
 /* ---- the engine's shared memory (same layout as its navctl.h) ---- */
 #define NAVCTL_MAGIC 0x3156414EUL
 enum { CAR_NONE, CAR_LOADING, CAR_WAIT_PHONE, CAR_PREPARE, CAR_CONNECTING, CAR_LIVE, CAR_ENDED, CAR_RETRY, CAR_REPLUG, CAR_ERROR };
-typedef struct { volatile DWORD magic, want_visible, cmd_start, cmd_end, menu_player, menu_service, state, detail, beat, sessions, player, audio_mode, hint, clock_mode, video_30, go_maps, assist, play, phone_first, key, key_n, no_music, night, reserved[9]; } NAVCTL;
+typedef struct { volatile DWORD magic, want_visible, cmd_start, cmd_end, menu_player, menu_service, state, detail, beat, sessions, player, audio_mode, hint, clock_mode, video_30, go_maps, assist, play, phone_first, key, key_n, no_music, night, kia, reserved[8]; } NAVCTL;
 static NAVCTL none, *ctl = &none;
 static const WCHAR ENGINE[] = L"\\Storage Card\\Hyundai147\\HyundaiDiag103.exe";
-static const WCHAR LOGFILE[] = L"\\Storage Card\\I40AA\\LOG.TXT";          /* written only if DEBUG.TXT is in that folder */
-static const WCHAR DEBUGFILE[] = L"\\Storage Card\\I40AA\\DEBUG.TXT";
+static const WCHAR LOGFILE[] = L"\\Storage Card\\HKAA\\LOG.TXT";          /* written only if DEBUG.TXT is in that folder */
+static const WCHAR DEBUGFILE[] = L"\\Storage Card\\HKAA\\DEBUG.TXT";
 
-static const WCHAR AUTOFILE[] = L"\\Storage Card\\I40AA\\AUTO.TXT", TRYFILE[] = L"\\Storage Card\\I40AA\\TRY.TXT";
+static const WCHAR AUTOFILE[] = L"\\Storage Card\\HKAA\\AUTO.TXT", TRYFILE[] = L"\\Storage Card\\HKAA\\TRY.TXT";
 static BOOL reversing;
-static const WCHAR MARK[] = L"I40AA-APP-1";                               /* setup recognises our own file by this */
+static const WCHAR MARK[] = L"HKAA-APP-1";                               /* setup recognises our own file by this */
 static HINSTANCE me; static HWND tab, page; static HANDLE engine; static BOOL shown, debug; static DWORD opened, seen_menu, seen_hint, seen_state = 99, seen_detail; static HWND last_fg;
 static DWORD map_key; static BOOL menu, home, stock_map, over_map; static DWORD hint_until, leaving, leave_ms; static int map_seen;
 enum { NAV_ON, NAV_CLOSING, NAV_OFF }; static int nav; static DWORD settle;   /* the stock navigation, see navi_care */
@@ -42,11 +43,11 @@ static HWND base;                                                          /* th
 /* ---- what Setup could not do while the radio was running ----
  * Files in use cannot be replaced or deleted, and the engine's USB driver stays loaded until the radio restarts. Setup leaves a note then,
  * and it is done here at the next start, before the engine is started. Every step may be repeated: a power cut in between does no harm.
- *   I40AA\NEW\READY.TXT   new engine files wait in that folder: put them in their place
- *   I40AA\REMOVE.TXT      delete everything of ours. A running program cannot delete itself, so a copy in the radio's memory (gone
+ *   HKAA\NEW\READY.TXT   new engine files wait in that folder: put them in their place
+ *   HKAA\REMOVE.TXT      delete everything of ours. A running program cannot delete itself, so a copy in the radio's memory (gone
  *                         after the next restart) does the last part. */
-static const WCHAR SELF[] = L"\\Storage Card\\System\\Herbert.exe", CLEANER[] = L"\\i40clean.exe", OWN[] = L"\\Storage Card\\I40AA", WAITING[] = L"\\Storage Card\\I40AA\\NEW", ENGINE_DIR[] = L"\\Storage Card\\Hyundai147";
-static const WCHAR READY[] = L"\\Storage Card\\I40AA\\NEW\\READY.TXT", REMOVEFILE[] = L"\\Storage Card\\I40AA\\REMOVE.TXT";
+static const WCHAR SELF[] = L"\\Storage Card\\System\\Herbert.exe", CLEANER[] = L"\\hkclean.exe", OWN[] = L"\\Storage Card\\HKAA", WAITING[] = L"\\Storage Card\\HKAA\\NEW", ENGINE_DIR[] = L"\\Storage Card\\Hyundai147";
+static const WCHAR READY[] = L"\\Storage Card\\HKAA\\NEW\\READY.TXT", REMOVEFILE[] = L"\\Storage Card\\HKAA\\REMOVE.TXT";
 static BOOL there(const WCHAR *p) { return GetFileAttributesW(p) != 0xFFFFFFFF; }
 static void join(WCHAR *o, const WCHAR *a, const WCHAR *b) { while (*a) *o++ = *a++; *o++ = '\\'; while (*b) *o++ = *b++; *o = 0; }
 static BOOL same(const WCHAR *a, const WCHAR *b) { for (; *a && *b; a++, b++) { WCHAR x = *a, y = *b; if (x >= 'a' && x <= 'z') x -= 32; if (y >= 'a' && y <= 'z') y -= 32; if (x != y) return FALSE; } return *a == *b; }
@@ -190,7 +191,7 @@ static BOOL draw_page(void) {
     if (!same_page) {
         if (view == V_SETTINGS) draw_settings(nav == NAV_ON); else if (view == V_ABOUT) draw_about();
         else {
-            look_page(L"Android Auto", n > 0); draw_logo(); look_text(m->head, TEXT_X, 148, TEXT_W, F_BODY, LOOK_BLUE);
+            look_page(L"Android Auto", n > 0); draw_logo(); look_text(m->head, TEXT_X, 148, TEXT_W, F_BODY, LOOK_HEAD);
             for (i = 0; i < 3 && m->l[i]; i++) look_text(m->l[i], TEXT_X, y + 44 * i, TEXT_W, F_BODY, LOOK_WHITE);
         }
         was_down = -1;
@@ -493,8 +494,8 @@ int Entry(HINSTANCE inst, HINSTANCE prev, const WCHAR *cmd, int show) {
 #ifdef ALWAYSLOG
     debug = TRUE;
 #endif
-    say("i40 AA started ("); s16(MARK); s8("), command line: "); if (cmd) s16(cmd); flush();
-    me = inst; CreateMutexW(NULL, FALSE, L"I40AA_ONE"); if (GetLastError() == 183) return 0;
+    say("Android Auto for Hyundai/Kia started ("); s16(MARK); s8("), command line: "); if (cmd) s16(cmd); flush();
+    me = inst; CreateMutexW(NULL, FALSE, L"HKAA_ONE"); if (GetLastError() == 183) return 0;
 #ifdef TESTMD                                                              /* emulator only: play the USB stick ("\\MD") */
     make_md();
 #endif
@@ -502,10 +503,10 @@ int Entry(HINSTANCE inst, HINSTANCE prev, const WCHAR *cmd, int show) {
     { NAVCTL *p = h ? MapViewOfFile(h, 2, 0, 0, 0) : NULL; if (p) ctl = p; }
     if (ctl->magic != NAVCTL_MAGIC) { ctl->want_visible = 0; ctl->video_30 = 1; ctl->magic = NAVCTL_MAGIC; }
     seen_menu = ctl->menu_player + ctl->menu_service; seen_hint = ctl->hint;
-    c.inst = inst; c.proc = tab_proc; c.name = L"I40AA_TAB"; RegisterClassW(&c); c.proc = page_proc; c.name = L"I40AA_PAGE"; RegisterClassW(&c); c.proc = navi_proc; c.name = L"LGENavi"; RegisterClassW(&c); c.proc = ear_proc; c.name = L"BARNEY"; RegisterClassW(&c);
-    page = CreateWindowExW(0x08000088, L"I40AA_PAGE", L"I40AA", 0x80000000, 0, 0, 800, 480, NULL, NULL, inst, NULL);
-    tab = CreateWindowExW(0x08000088, L"I40AA_TAB", L"I40AATAB", 0x80000000, 352, 0, 96, 26, NULL, NULL, inst, NULL);
-    app_start = GetTickCount(); mem_open(); keys_open(); settings_load(); sound_load(); if (last_key == K_NAV) { last_key = K_MAP; home = TRUE; }
+    c.inst = inst; c.proc = tab_proc; c.name = L"HKAA_TAB"; RegisterClassW(&c); c.proc = page_proc; c.name = L"HKAA_PAGE"; RegisterClassW(&c); c.proc = navi_proc; c.name = L"LGENavi"; RegisterClassW(&c); c.proc = ear_proc; c.name = L"BARNEY"; RegisterClassW(&c);
+    page = CreateWindowExW(0x08000088, L"HKAA_PAGE", L"HKAA", 0x80000000, 0, 0, 800, 480, NULL, NULL, inst, NULL);
+    tab = CreateWindowExW(0x08000088, L"HKAA_TAB", L"HKAATAB", 0x80000000, 352, 0, 96, 26, NULL, NULL, inst, NULL);
+    app_start = GetTickCount(); mem_open(); keys_open(); look_load(); settings_load(); sound_load(); if (last_key == K_NAV) { last_key = K_MAP; home = TRUE; }
     SetTimer(tab, 1, 50, NULL);
     while (GetMessageW(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
     return 0;

@@ -1,4 +1,4 @@
-/* i40 Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
+/* Maps variant, changed 2026-12-27 from Hyundai-Gen15-AA-Mod 0.7.1 (GPL-3.0, (C) kvonloraque): see README.txt */
 /* Picture and touch between the session and the player. Included at the end of aa103.c. The player (HyundaiPlay103.exe
  * "live 1 car", unmodified) is fed through the shared ring of live103.h:
  *  - every picture goes in as soon as it is complete (codec config in front, SPS level at most 3.0, start at the first IDR);

@@ -1,11 +1,11 @@
-/* USB 2.0 host controller (EHCI) of the radio, two ports, the phone's socket is on the second one (I40_USBPORT=1: the first). The radio's own USB software (USBware) drives it unchanged. What is plugged in is
+/* USB 2.0 host controller (EHCI) of the radio, two ports, the phone's socket is on the second one (GEN15_USBPORT=1: the first). The radio's own USB software (USBware) drives it unchanged. What is plugged in is
  * played by a program on the PC, phone\usbphone.py, over the byte stream 0 of phone.c. Messages, both ways:
  *   type, endpoint, flag, 0, length (4 bytes), data
  *   radio -> PC  1 control request (8 bytes, data)   2 bulk data to the phone   3 port reset   4 bulk data taken, send more
  *   PC -> radio  1 answer to a control request, flag 1 = refused   2 bulk data, flag 1 = the transfer ends here   3 plugged in   4 unplugged
  *                5 the phone has taken the bulk data, flag 1 = failed
- * Included into i40emu.c. Only what USBware uses: high speed devices, the asynchronous list, no split transactions.
- * I40_USBFAULT="a,b" plays the damage seen on real radios: a = chance in 1000 that the first byte of an incomplete last word is wrong,
+ * Included into gen15emu.c. Only what USBware uses: high speed devices, the asynchronous list, no split transactions.
+ * GEN15_USBFAULT="a,b" plays the damage seen on real radios: a = chance in 1000 that the first byte of an incomplete last word is wrong,
  * b = chance in 1000 per transfer that one whole word repeats the word before it. */
 static struct { u32 cmd, sts, intr, frame, periodic, async, cfg, port, empty; int addr, new_addr, taken; } eh = { .port = 0x1000, .empty = 0x1000 }; static int eh_first;   /* port: where the phone is */
 static struct { u8 setup[8], out[4096], in[4096]; int nout, want, sent, answered, refused, nin, pos; } ec;

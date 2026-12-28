@@ -1,4 +1,4 @@
-/* What comes out of the car's speakers, and the voice button on the steering wheel. Included by i40aa.c.
+/* What comes out of the car's speakers, and the voice button on the steering wheel. Included by hkaa.c.
  *
  * The radio's main program (Lisa) has one audio source at a time and shows it in its status block: 0 FM, 1 AM, 2 CD, 3 USB, 4 iPod,
  * 5 Bluetooth, 6 AUX. The phone's music comes out where Bluetooth music does: it is heard on source 5 only, and FM is silent then.
@@ -9,7 +9,7 @@
  *   - RADIO ends both. So does any other choice made on the radio; only what the radio does by itself (after a start, or when the
  *     phone's Bluetooth connection goes) is put right again.
  * All of this is done with messages that the main program knows; nothing of its memory is written. */
-static const WCHAR SOUNDFILE[] = L"\\Storage Card\\I40AA\\SOUND.TXT";
+static const WCHAR SOUNDFILE[] = L"\\Storage Card\\HKAA\\SOUND.TXT";
 static DWORD snd_start, snd_user, snd_radio, snd_set, snd_gone, seen_play; static int snd_n;
 static void lisa_msg(DWORD from, DWORD cmd, LONG v) { PostMessageW(FindWindowW(L"LISA", NULL), 0x8064, from << 16 | cmd, v); }
 static LONG ago(DWORD t) { return (LONG)(GetTickCount() - t); }             /* signed: the engine may have written its time a moment after ours was read */

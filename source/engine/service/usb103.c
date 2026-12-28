@@ -1,5 +1,5 @@
 /* Direct link: the Android Auto byte stream straight over the USB cable, with nothing in between on the phone.
- * Part of the i40 Maps variant of Hyundai-Gen15-AA-Mod (GPL-3.0). Included into tls103.c after the stream helpers.
+ * Part of the Maps variant of Hyundai-Gen15-AA-Mod (GPL-3.0). Included into tls103.c after the stream helpers.
  *
  * What the link needs, and who sees to it:
  *  - Every transfer to the phone is a multiple of 4 bytes long, and never a multiple of 512. A part of a word at the end is where

@@ -1,7 +1,7 @@
 /* The radio's Bluetooth chip (a CSR BlueCore) hangs on its first serial port. The radio's own Bluetooth software (Blue.exe) moves the bytes with
  * two DMA channels: device number 0 = to the chip, 1 = from the chip. The chip itself and the phone behind it are played by a program on the PC,
- * phone\btphone.py, over the byte stream 2 of phone.c: the bytes of the serial line, nothing else. Switched on by I40_BT=port; without it
- * no chip answers. Included into i40emu.c. */
+ * phone\btphone.py, over the byte stream 2 of phone.c: the bytes of the serial line, nothing else. Switched on by GEN15_BT=port; without it
+ * no chip answers. Included into gen15emu.c. */
 static int bt_on, bt_log; static u64 bt_n[2];
 static void bt_show(const char *way, const u8 *p, u32 n) { printf("[bt] %.4f %s", (double)icount / IPS, way); for (u32 i = 0; i < n && i < 48; i++) printf(" %02x", p[i]); printf(n > 48 ? " ... %u\n" : "\n", n); }
 static void bt_out(const u8 *p, u32 n) { if (bt_log) bt_show(">", p, n); bt_n[0] += n; if (phone_up(2)) phone_send(2, p, (int)n); }

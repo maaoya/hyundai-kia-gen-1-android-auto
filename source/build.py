@@ -1,4 +1,4 @@
-"""Build a Windows CE 6 MIPS program for the i40 head unit with the clang inside ziglang (no Microsoft tools).
+"""Build a Windows CE 6 MIPS program for the GEN15 radio of Hyundai and Kia with the clang inside ziglang (no Microsoft tools).
 usage: build.py <source.c> <out.exe> [-DNAME ...]
 With an output name ending in .dll it makes a relocatable DLL that exports all functions named CAP_* (a CE stream driver).
 clang makes an ELF linked at 0x10000 (CE always loads an EXE there); this script repacks it as a CE PE file that
