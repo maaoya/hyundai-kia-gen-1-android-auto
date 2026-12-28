@@ -1,7 +1,7 @@
 Android Auto with Google Maps on the first generation ("Gen1", LG GEN15) factory navigation radio of Hyundai and Kia. Nothing has to be installed on the phone.
 
 > [!WARNING]
-> **Experimental, use at your own risk.** Tested in a real Hyundai i40 (earlier version). Kia radios have only been tested in the emulator. Install it only while parked.
+> **Experimental, use at your own risk.** Tested in a real Hyundai i40 and a real Hyundai Santa Fe 2013 (earlier versions). Kia radios have only been tested in the emulator. Install it only while parked.
 
 ### Which file do I need?
 

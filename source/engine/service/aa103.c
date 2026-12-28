@@ -127,9 +127,19 @@ static DWORD sd_audio(BYTE*o,DWORD p,DWORD ch,DWORD type,DWORD rate,DWORD chans)
 }
 #define KEY_NAVIGATION 65538UL                                           /* opens the phone's map application, full screen */
 #define KEY_ASSISTANT 84UL                                               /* the voice button: the Assistant listens */
+/* The name of the car on the phone. The radio's main program knows the model (NAVCTL.car); these are its own numbers for the cars with this
+ * radio. The names of the Hyundais are those of the radio's Bluetooth page, which also makes the difference by option 19; every Kia is
+ * just "KIA MOTORS" there. */
+static const struct{WORD car;const char*name;}sd_cars[]={{7+19*256,"Hyundai Grand Santa Fe"},{7,"Hyundai Santa Fe"},{11,"Hyundai Veloster"},{12,"Hyundai i30"},{42,"Hyundai i40"},{55,"Hyundai ix35"},
+ {19,"Kia cee'd"},{31,"Kia Carens"},{37,"Kia Optima"},{40,"Kia Rio"},{54,"Kia Sorento"},{56,"Kia Sportage"}};
+static const char*sd_car(void){
+ DWORD i,car=ctl?ctl->car:0;
+ for(i=0;i<sizeof(sd_cars)/sizeof(sd_cars[0]);i++)if(sd_cars[i].car==car||sd_cars[i].car==(car&255))return sd_cars[i].name;
+ return ctl&&ctl->kia?"Kia Gen1":"Hyundai Gen1";
+}
 static DWORD sd_nomus;
 static DWORD sd_build(BYTE*o){
- BYTE a[96],b[64],c[32];DWORD p=0,na,nb,nc;const char*make;
+ BYTE a[96],b[64],c[32];DWORD p=0,na,nb,nc;const char*name=sd_car(),*make=*name=='K'?"Kia":"Hyundai",*model=name+(*name=='K'?4:8);
  nc=pf(c,0,1,800);nc=pf(c,nc,2,480);                              /* TouchConfig */
  nb=pf(b,0,1,KEY_NAVIGATION);nb=pf(b,nb,1,KEY_ASSISTANT);nb=pf(b,nb,1,87);nb=pf(b,nb,1,88);nb=pm(b,nb,2,c,nc);                  /* InputChannel: supported_keycodes, touch_screen_config */
  na=pf(a,0,1,1);na=pm(a,na,4,b,nb);p=pm(o,p,1,a,na);
@@ -148,8 +158,8 @@ static DWORD sd_build(BYTE*o){
  nc=pf(c,0,1,16000);nc=pf(c,nc,2,16);nc=pf(c,nc,3,1);nb=pf(b,0,1,1);nb=pm(b,nb,2,c,nc);nb=pf(b,nb,3,1);
  na=pf(a,0,1,7);na=pm(a,na,5,b,nb);p=pm(o,p,1,a,na);
 #endif
- make=ctl&&ctl->kia?"Kia":"Hyundai";p=ps(o,p,2,make);p=ps(o,p,3,"Gen1");p=ps(o,p,4,"2013");p=ps(o,p,5,"0");p=pf(o,p,6,1);
- p=ps(o,p,7,make);p=ps(o,p,8,"GEN15");p=ps(o,p,9,"103");p=ps(o,p,10,"1.03");p=pf(o,p,11,0);p=pf(o,p,12,0);p=ps(o,p,13,make);
+ p=ps(o,p,2,name);p=ps(o,p,3,model);p=ps(o,p,4,"2013");p=ps(o,p,5,"0");p=pf(o,p,6,1);
+ p=ps(o,p,7,make);p=ps(o,p,8,"GEN15");p=ps(o,p,9,"103");p=ps(o,p,10,"1.03");p=pf(o,p,11,0);p=pf(o,p,12,0);p=ps(o,p,13,name);
  return p;
 }
 static void control_msg(DWORD id,const BYTE*b,DWORD n){

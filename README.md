@@ -24,7 +24,7 @@ by: Claude and معاوية السامرائي
 </div>
 
 > [!WARNING]
-> **Experimental, use at your own risk.** Tested in a real Hyundai i40 (earlier version). Kia radios have only been tested in the emulator. Install it only while parked.
+> **Experimental, use at your own risk.** Tested in a real Hyundai i40 and a real Hyundai Santa Fe 2013 (earlier versions). Kia radios have only been tested in the emulator. Install it only while parked.
 
 ## What it does
 
@@ -55,7 +55,7 @@ The app is for Hyundai and Kia cars with the **first generation ("Gen1") factory
 
 | Car | Tested |
 |---|---|
-| Hyundai i40 | Real car (earlier version) and emulator |
+| Hyundai i40, Hyundai Santa Fe 2013 | Real car (earlier versions) and emulator |
 | Kia Optima, Kia cee'd | Emulator only |
 | Other cars with this radio | Not tested |
 

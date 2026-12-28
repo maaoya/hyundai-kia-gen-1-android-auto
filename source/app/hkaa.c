@@ -12,7 +12,7 @@
  * and reverse gear put the page away.
  * The engine is Hyundai-Gen15-AA-Mod (GPL-3.0, (C) kvonloraque) cut down to the map (apps\fastaa); the shared
  * memory block below is its interface (radio/service/navctl.h). This file is GPL-3.0 as well. */
-#define VERSION L"28 December 2026"
+#define VERSION L"29 December 2026"
 #define LOOK_CREDIT
 #include "look.h"
 #include "logo.h"
@@ -22,7 +22,7 @@
 /* ---- the engine's shared memory (same layout as its navctl.h) ---- */
 #define NAVCTL_MAGIC 0x3156414EUL
 enum { CAR_NONE, CAR_LOADING, CAR_WAIT_PHONE, CAR_PREPARE, CAR_CONNECTING, CAR_LIVE, CAR_ENDED, CAR_RETRY, CAR_REPLUG, CAR_ERROR };
-typedef struct { volatile DWORD magic, want_visible, cmd_start, cmd_end, menu_player, menu_service, state, detail, beat, sessions, player, audio_mode, hint, clock_mode, video_30, go_maps, assist, play, phone_first, key, key_n, no_music, night, kia, reserved[8]; } NAVCTL;
+typedef struct { volatile DWORD magic, want_visible, cmd_start, cmd_end, menu_player, menu_service, state, detail, beat, sessions, player, audio_mode, hint, clock_mode, video_30, go_maps, assist, play, phone_first, key, key_n, no_music, night, kia, car, reserved[7]; } NAVCTL;
 static NAVCTL none, *ctl = &none;
 static const WCHAR ENGINE[] = L"\\Storage Card\\Hyundai147\\HyundaiDiag103.exe";
 static const WCHAR LOGFILE[] = L"\\Storage Card\\HKAA\\LOG.TXT";          /* written only if DEBUG.TXT is in that folder */
@@ -230,6 +230,11 @@ static void keys_open(void) {
     if (keys_ok) { LONG i = hist_i; BYTE e[2]; int n; for (n = 0; n < 200 && !last_key; n++) { i = (i + 199) % 200; if (!peek(HIST + 0x39C + 12 * i, e, 2)) break; if (e[0] == 1) last_key = e[1]; } }   /* pressed before we were started */
     say(keys_ok ? "button history open" : "button history not available "); if (!keys_ok) { num(w[0]); s8(" "); num(w[1]); s8(" "); num(w[2]); } flush();
 }
+/* Which car this is: the main program's number of the model, and the option number 3 bytes later. The engine makes a name for the phone of it (aa103.c). */
+static void car_tell(void) {
+    BYTE c[4]; DWORD car; if (!keys_ok || !peek(0xC0B53, c, 4) || !c[0]) return;
+    car = c[0] | (DWORD)c[3] << 8; if (car != ctl->car) { ctl->car = car; say("car number "); num(c[0]); s8(" option "); num(c[3]); flush(); }
+}
 /* The "Caution!" page that the main program shows before its map (also right after a start, if the map was the last screen). */
 static BOOL caution(void) { DWORD w[2] = {0, 0}; return keys_ok && peek(0xC0B48, w, 8) && w[0] == 4 && (w[1] == 202 || w[1] == 204); }
 static int new_key(void) {                                                 /* the newest button since the last look, 0 = none */
@@ -366,7 +371,7 @@ static void navi_care(void) {
 static void night_tick(void) {
     static DWORD t, since; static BOOL cand, told = 2; DWORD now = GetTickCount(), car[2] = {0, 1}, mode = 0; BYTE type = 0, sensor = 1; BOOL dark;
     if (!keys_ok || now - t < 250) return;
-    t = now; if (!peek(DISPLAY + 0x74, car, 8) || !peek(DISPLAY + 0xC8, &mode, 4) || !peek(0xC0B53, &type, 1) || !peek(0xB9FE2, &sensor, 1)) return;
+    t = now; car_tell(); if (!peek(DISPLAY + 0x74, car, 8) || !peek(DISPLAY + 0xC8, &mode, 4) || !peek(0xC0B53, &type, 1) || !peek(0xB9FE2, &sensor, 1)) return;
     dark = !(mode & 0x80) ? (mode >> 8 & 3) == 1 : type == 12 && !sensor ? car[0] != 0 : !car[1];
     if (dark != cand) { cand = dark; since = now; }
     if (dark != told && now - since >= 1000) { told = dark; ctl->night = dark; say(dark ? "night" : "day"); s8(": setting "); num(mode); s8(" lights "); num(car[0]); s8(" bright "); num(car[1]); s8(" type "); num(type); s8(" "); num(sensor); flush(); }
@@ -506,7 +511,7 @@ int Entry(HINSTANCE inst, HINSTANCE prev, const WCHAR *cmd, int show) {
     c.inst = inst; c.proc = tab_proc; c.name = L"HKAA_TAB"; RegisterClassW(&c); c.proc = page_proc; c.name = L"HKAA_PAGE"; RegisterClassW(&c); c.proc = navi_proc; c.name = L"LGENavi"; RegisterClassW(&c); c.proc = ear_proc; c.name = L"BARNEY"; RegisterClassW(&c);
     page = CreateWindowExW(0x08000088, L"HKAA_PAGE", L"HKAA", 0x80000000, 0, 0, 800, 480, NULL, NULL, inst, NULL);
     tab = CreateWindowExW(0x08000088, L"HKAA_TAB", L"HKAATAB", 0x80000000, 352, 0, 96, 26, NULL, NULL, inst, NULL);
-    app_start = GetTickCount(); mem_open(); keys_open(); look_load(); settings_load(); sound_load(); if (last_key == K_NAV) { last_key = K_MAP; home = TRUE; }
+    app_start = GetTickCount(); mem_open(); keys_open(); car_tell(); look_load(); settings_load(); sound_load(); if (last_key == K_NAV) { last_key = K_MAP; home = TRUE; }
     SetTimer(tab, 1, 50, NULL);
     while (GetMessageW(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
     return 0;

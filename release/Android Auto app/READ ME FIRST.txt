@@ -18,10 +18,9 @@ What happens to the radio's own navigation
   place. You can switch it on again: NAV, Settings, "Hyundai navigation"
   or "Kia navigation".
 
-EXPERIMENTAL. It has worked in one real car so far, a Hyundai i40 (December
-2026, phone: Galaxy S23 Ultra). The version with the choice between Hyundai
-and Kia, and everything about Kia, has only been tried on PC copies of the
-radio: Hyundai i40, Kia Optima and Kia cee'd.
+EXPERIMENTAL. Earlier versions have worked in two real cars, a Hyundai i40 and
+a Hyundai Santa Fe 2013. Kia has only been tried on PC copies of the radio:
+Kia Optima and Kia cee'd.
 Before it changes anything, the setup checks the radio's main program. If that
 is not the tested version, it stops.
 Install and test only while parked. You do this at your own risk.

@@ -27,7 +27,8 @@ typedef struct {
  volatile DWORD key,key_n;           /* launcher: a button for the phone (87 / 88 next / previous song), and its counter */
  volatile DWORD no_music;            /* launcher: 1 = the phone plays its music itself, the radio does not offer to */
  volatile DWORD night;               /* launcher: 1 = dark outside: the phone shows its map in the colours for the night */
- volatile DWORD kia;                 /* launcher: 1 = the car is a Kia, 0 = a Hyundai: the name the phone shows for the car */
- DWORD reserved[8];
+ volatile DWORD kia;                 /* launcher: 1 = the look of a Kia, 0 = of a Hyundai, as chosen in the setup */
+ volatile DWORD car;                 /* launcher: which car this is, for the name the phone shows: the radio's own number of the model + 256 * its option number, 0 = not known */
+ DWORD reserved[7];
 } NAVCTL;
 #endif
