@@ -1,20 +1,25 @@
-/* Setup of Android Auto for Hyundai/Kia. GPL-3.0. One program, two ways to start it:
+/* Setup of CarPlay and Android Auto for Hyundai/Kia. GPL-3.0. One program, two ways to start it:
  *   - from the radio's own page SETUP > System > System info > Update. The stick then has "upgrade.lgu" (switches that button on),
- *     "upgrade" and "ABERAHAM.exe" (= this program) next to the folder AndroidAuto. The main program copies it to "\Abraham.exe" and
+ *     "upgrade" and "ABERAHAM.exe" (= this program) next to the folder CarPlayAndroidAuto. The main program copies it to "\Abraham.exe" and
  *     starts it; the radio's software goes on running underneath. Nothing of it is changed for this.
- *   - as AndroidAuto\Setup.exe from the Windows CE desktop (engineering mode, "Go Out").
- * It asks whether the car is a Hyundai or a Kia: the radios have the same programs, only the pictures differ, and the app takes that look.
- * It only ADDS files and never renames, overwrites or deletes a file of the radio's own software:
+ *   - as CarPlayAndroidAuto\Setup.exe from the Windows CE desktop (engineering mode, "Go Out").
+ * It asks whether the car is a Hyundai or a Kia: the radios have the same programs, only the pictures differ, and the app takes that look. Then which car and colour, for the picture on
+ * the app's home screen: two of the pictures in the folder Home (by day, at night) are written to the radio, ready for its screen (put_picture).
+ * It only ADDS files and never overwrites or deletes a file of the radio's own software:
  *   \Storage Card\System\Herbert.exe    our program (the stock software starts it by itself if it is there)
- *   \Storage Card\Hyundai147\           the Android Auto engine (Hyundai-Gen15-AA-Mod, cut down to the map)
- *   \Storage Card\HKAA\                 small files of the app (LOOK.TXT: Hyundai or Kia, SOUND.TXT: radio off or on); a log only if DEBUG.TXT is in it
+ *   \Storage Card\System\Eliza.exe      our small program that starts it before the radio's own pages (first.c); another name that the stock software starts if it is there
+ *   \Storage Card\Hyundai147\           both engines: Android Auto (Hyundai-Gen15-AA-Mod, cut down to the map) and CarPlay (HKCarPlay.exe)
+ *   \Storage Card\HKAA\                 small files of the app (LOOK.TXT: Hyundai or Kia, and the car; CLOCK.TXT: the country for summer and winter time; DAY.PIC, NIGHT.PIC: its pictures; CPKEYS.BIN: the car's own keys and the iPhone's trust); a log only if DEBUG.TXT is in it
+ * One file gets another name as long as the app is installed, the radio's own navigation: the app does that at its first start (navi_swap in hkaa.c), and it is undone here when the
+ * app is removed (navi_back).
+ * An installed Android Auto app (V31 and before) is found and updated like an older version of this one.
  * Run it again to update or to remove everything.
  * The checks (is this the tested radio? compare every byte; decoder taken from the radio's own files) are the
  * original project's installer code, included below. Its own entry point, which swaps the navigation, is not linked in. */
 #include "windows.h"
 BOOL ReadFile(HANDLE, void *, DWORD, DWORD *, void *); BOOL CopyFileW(const WCHAR *, const WCHAR *, BOOL); DWORD GetTickCount(void);
 /* the touch pages, in setup_ui.c */
-BOOL ui_open(const WCHAR *cls); BOOL ui_gone(void); void ui_stay(void); void ui_pause(DWORD ms); void ui_shut(void); int ui_ask(BOOL installed); BOOL ui_agree(void); int ui_make(void); void ui_look(int kia);
+BOOL ui_open(const WCHAR *cls); BOOL ui_gone(void); void ui_stay(void); void ui_pause(DWORD ms); void ui_shut(void); int ui_ask(BOOL installed); BOOL ui_agree(void); int ui_make(void); int ui_car(void); int ui_colour(void); BOOL ui_picture(BYTE *file, DWORD n, BYTE *work, WORD *out); void ui_look(int kia);
 void ui_work(const WCHAR *title, const WCHAR *head, const WCHAR *what, int percent); int ui_end(const WCHAR *title, const WCHAR *head, const WCHAR *const *lines, int n, BOOL report, const WCHAR *yes, const WCHAR *no);
 /* Progress: one bar for everything, from the first file to the restart. The files are the first `share` percent of it, the restart is the
  * rest (about as they take in time). The included installer code reads and copies through the next two functions: the bar runs up to
@@ -36,6 +41,8 @@ static DWORD home_path(HMODULE m, WCHAR *out, DWORD n) { DWORD i; (void)m; for (
 #include "HyundaiNav.c"
 #undef GetModuleFileNameW
 #undef DiagEntry
+#include "navi.h"
+#include "first.h"
 BOOL RemoveDirectoryW(const WCHAR *); BOOL MoveFileW(const WCHAR *, const WCHAR *);
 
 typedef struct { DWORD size, baud, flags; WORD res, xon, xoff; BYTE bits, parity, stop, chars[5]; WORD res1; } PORT;          /* DCB */
@@ -45,16 +52,16 @@ BOOL GetCommState(HANDLE, PORT *); BOOL SetCommState(HANDLE, PORT *); BOOL SetCo
 static const WCHAR APP[] = L"\\Storage Card\\System\\Herbert.exe", ENGINE_DIR[] = L"\\Storage Card\\Hyundai147", OWN[] = L"\\Storage Card\\HKAA";
 /* The app reads these two at its next start (finish_setup in hkaa.c). */
 static const WCHAR WAITING[] = L"\\Storage Card\\HKAA\\NEW", READY[] = L"\\Storage Card\\HKAA\\NEW\\READY.TXT", REMOVE[] = L"\\Storage Card\\HKAA\\REMOVE.TXT";
-static const WCHAR TITLE[] = L"Android Auto for Hyundai/Kia", MARK[] = L"HKAA-APP-", LOOKFILE[] = L"\\Storage Card\\HKAA\\LOOK.TXT";
+static const WCHAR TITLE[] = L"CarPlay and Android Auto for Hyundai/Kia", FOLDER[] = L"CarPlayAndroidAuto", MARK[] = L"HKAA-APP-", LOOKFILE[] = L"\\Storage Card\\HKAA\\LOOK.TXT";
 /* The first versions were for the i40 only and had its name: mark, window and folder. They are updated and removed like our own. */
 static const WCHAR FIRST_MARK[] = L"I40AA-APP-", FIRST_TAB[] = L"I40AA_TAB", FIRST_OWN[] = L"\\Storage Card\\I40AA";
 static BOOL by_update;                                                     /* the radio's own software is running underneath */
 
 static void join(WCHAR *o, const WCHAR *a, const WCHAR *b, const WCHAR *c) { o[0] = 0; wcat(o, a); wcat(o, L"\\"); wcat(o, b); if (c) { wcat(o, L"\\"); wcat(o, c); } }
-static BOOL home_in(const WCHAR *dir) { WCHAR p[MAX_PATH]; join(p, dir, L"AndroidAuto", L"Herbert.exe"); if (!exists(p)) return FALSE; join(home, dir, L"AndroidAuto", L"Setup.exe"); return TRUE; }
+static BOOL home_in(const WCHAR *dir) { WCHAR p[MAX_PATH]; join(p, dir, FOLDER, L"Herbert.exe"); if (!exists(p)) return FALSE; join(home, dir, FOLDER, L"Setup.exe"); return TRUE; }
 static void find_home(void) {
     static const WCHAR *const stick[] = {L"\\MD", L"\\USB Disk", L"\\Hard Disk"}; WIN32_FIND_DATAW f; HANDLE h; WCHAR p[MAX_PATH]; DWORD i, k = 0;
-    GetModuleFileNameW(0, home, MAX_PATH); sibling(p, L"Herbert.exe"); if (exists(p)) return;                                   /* AndroidAuto\Setup.exe */
+    GetModuleFileNameW(0, home, MAX_PATH); sibling(p, L"Herbert.exe"); if (exists(p)) return;                                   /* CarPlayAndroidAuto\Setup.exe */
     wcpy(p, home); for (i = 0; p[i]; i++) if (p[i] == L'\\') k = i;
     p[k] = 0; if (k && home_in(p)) return;                                 /* ABERAHAM.exe, started by hand from the stick */
     for (i = 0; i < 3; i++) if (home_in(stick[i])) return;
@@ -63,12 +70,15 @@ static void find_home(void) {
     FindClose(h);
 }
 static BOOL marked(const BYTE *b, DWORD n, const WCHAR *mark) { DWORD i, k, m = wlen(mark) * 2; for (i = 0; i + m <= n; i++) { for (k = 0; k < m && b[i + k] == ((const BYTE *)mark)[k]; k++); if (k == m) return TRUE; } return FALSE; }
-static BOOL is_app(const WCHAR *p) {                                       /* our program carries MARK */
-    static BYTE buf[131072]; HANDLE h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); DWORD n = 0;
+static BOOL has_mark(const WCHAR *p, const WCHAR *one, const WCHAR *two) {
+    static BYTE buf[1048576]; HANDLE h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); DWORD n = 0;
     if (h == INVALID_HANDLE_VALUE) return FALSE;
     if (!ReadFile(h, buf, sizeof buf, &n, 0)) n = 0;
-    CloseHandle(h); return marked(buf, n, MARK) || marked(buf, n, FIRST_MARK);
+    CloseHandle(h); return marked(buf, n, one) || marked(buf, n, two);
 }
+static BOOL is_app(const WCHAR *p) { return has_mark(p, MARK, FIRST_MARK); }        /* our program carries MARK */
+static BOOL is_starter(const WCHAR *p) { return has_mark(p, FIRST_MARK_, FIRST_MARK_); }
+static BOOL starter_away(void) { if (!exists(FIRST_EXE)) return TRUE; if (!is_starter(FIRST_EXE)) { rline(L"Eliza.exe on the radio is not ours: left alone"); return TRUE; } return DeleteFileW(FIRST_EXE); }
 static BOOL empty_dir(const WCHAR *dir) {                                  /* deletes the files in one of our own two folders, then the folder */
     WIN32_FIND_DATAW f; WCHAR p[MAX_PATH]; HANDLE h; int guard;
     for (guard = 0; guard < 100; guard++) {
@@ -90,7 +100,7 @@ static void first_folder(BOOL keep) {
     }
     rline(empty_dir(FIRST_OWN) ? keep ? L"Settings of the first version taken over" : L"Folder of the first version removed" : L"The folder I40AA could not be removed completely");
 }
-/* Windows CE cannot delete or replace a program that is running. Our app is ended first. The engine cannot be: its USB driver stays
+/* Windows CE cannot delete or replace a program that is running. Our app is ended first, then the CarPlay engine. The Android Auto engine cannot be: its USB driver stays
  * loaded until the radio restarts. What is in use then is left to the app: it finishes the work at its next start. */
 static BOOL in_use(const WCHAR *p) {
     HANDLE h; if (!exists(p)) return FALSE;
@@ -98,18 +108,45 @@ static BOOL in_use(const WCHAR *p) {
     CloseHandle(h); return FALSE;
 }
 static BOOL engine_busy(void) {
-    static const WCHAR *const part[] = {L"HyundaiDiag103.exe", L"HyundaiCapture103.dll", L"HyundaiTLS15.dll", L"HyundaiPlay103.exe", L"DecodeFilter.dll", L"VideoRenderer.dll"}; WCHAR p[MAX_PATH]; DWORD i;
+    static const WCHAR *const part[] = {L"HKCarPlay.exe", L"HyundaiDiag103.exe", L"HyundaiCapture103.dll", L"HyundaiTLS15.dll", L"HyundaiPlay103.exe", L"DecodeFilter.dll", L"VideoRenderer.dll"}; WCHAR p[MAX_PATH]; DWORD i;
     for (i = 0; i < sizeof part / sizeof part[0]; i++) { p[0] = 0; wcat(p, ENGINE_DIR); wcat(p, L"\\"); wcat(p, part[i]); if (in_use(p)) return TRUE; }
     return FALSE;
 }
-static void stop_app(void) {
-    HWND w = FindWindowW(L"HKAA_TAB", 0); DWORD pid = 0, i; HANDLE h; if (!w) w = FindWindowW(FIRST_TAB, 0);
-    if (w) GetWindowThreadProcessId(w, &pid);
+static void stop_one(const WCHAR *cls) {                                    /* the program that a window belongs to */
+    HWND w = FindWindowW(cls, 0); DWORD pid = 0; HANDLE h; if (w) GetWindowThreadProcessId(w, &pid);
     if (pid && (h = OpenProcess(0, FALSE, pid)) != 0) { TerminateProcess(h, 0x100); CloseHandle(h); }                          /* 0x100: "ended on purpose" for the stock process monitor */
+}
+static void stop_app(void) {                                               /* the app first: it starts the CarPlay engine again */
+    static const WCHAR CARPLAY[] = L"\\Storage Card\\Hyundai147\\HKCarPlay.exe"; DWORD i; stop_one(L"HKAA_TAB"); stop_one(FIRST_TAB);
     for (i = 0; i < 30 && is_app(APP) && in_use(APP); i++) Sleep(100);
+    stop_one(L"HKCarPlayPicture"); for (i = 0; i < 30 && in_use(CARPLAY); i++) Sleep(100);
 }
 static BOOL put_note(const WCHAR *p) { HANDLE h = CreateFileW(p, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0); if (h == INVALID_HANDLE_VALUE) return FALSE; FlushFileBuffers(h); CloseHandle(h); return exists(p); }
-static BOOL put_look(BOOL kia) { DWORD n = 0; BOOL ok; HANDLE h = CreateFileW(LOOKFILE, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0); if (h == INVALID_HANDLE_VALUE) return FALSE; ok = WriteFile(h, kia ? "k" : "h", 1, &n, 0) && n == 1; ok = FlushFileBuffers(h) && ok; CloseHandle(h); return ok; }
+static int car, colour; static const char *const CAR[] = {"i40", "santafe"}, *const COLOUR[] = {"silver", "white", "grey", "black", "blue", "red"};
+static void put_letters(WCHAR *o, const char *s) { o += wlen(o); while (*s) *o++ = (BYTE)*s++; *o = 0; }
+static BOOL put_look(BOOL kia) { DWORD n = 0, k = 2; char t[40]; const char *s; BOOL ok; HANDLE h = CreateFileW(LOOKFILE, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0); if (h == INVALID_HANDLE_VALUE) return FALSE; t[0] = kia ? 'k' : 'h'; t[1] = ' '; for (s = CAR[car]; *s; s++) t[k++] = *s; t[k++] = ' '; for (s = COLOUR[colour]; *s; s++) t[k++] = *s; ok = WriteFile(h, t, k, &n, 0) && n == k; ok = FlushFileBuffers(h) && ok; CloseHandle(h); return ok; }
+/* A picture of the car for the home screen (home_read in home.h): 16 bytes in front (mark, size, sum), then every point as the screen has it. Without it the app works as well, and shows its
+ * home screen without a car: so a picture that cannot be written does not stop anything. */
+static BOOL put_picture(const char *light, const WCHAR *to) {
+    enum { POINTS = 800 * 480 * 2, WORK = 480 * 3201, MOST = 1600000 }; WCHAR rel[80] = L"Home\\", a[MAX_PATH], s[MAX_PATH + 60]; BYTE *m = (BYTE *)LocalAlloc(0x40, MOST + WORK + 2 * POINTS + 64), *work, *back; DWORD *px, n = 0, k = 0, i, h4[4] = {0x31434950, 480UL << 16 | 800, 0, 0}, b4[4] = {0}; HANDLE h; BOOL ok = FALSE;
+    put_letters(rel, CAR[car]); put_letters(rel, "_"); put_letters(rel, light); put_letters(rel, "_"); put_letters(rel, COLOUR[colour]); put_letters(rel, ".png"); sibling(a, rel);
+    if (m) {
+        px = (DWORD *)m; back = m + POINTS; work = back + POINTS; h = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+        if (h != INVALID_HANDLE_VALUE) { ok = ReadFile(h, work + WORK, MOST, &n, 0) && n && n < MOST; CloseHandle(h); ok = ok && ui_picture(work + WORK, n, work, (WORD *)px); }
+        for (i = 0; ok && i < POINTS / 4; i++) h4[2] = (h4[2] << 1 | h4[2] >> 31) ^ px[i];
+        if (ok) {
+            h = CreateFileW(to, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0); ok = h != INVALID_HANDLE_VALUE && WriteFile(h, h4, 16, &k, 0) && k == 16;
+            for (i = 0; ok && i < POINTS; i += 32768) { n = POINTS - i > 32768 ? 32768 : POINTS - i; ok = WriteFile(h, m + i, n, &k, 0) && k == n; }
+            if (h != INVALID_HANDLE_VALUE) { ok = FlushFileBuffers(h) && ok; CloseHandle(h); }
+            h = ok ? CreateFileW(to, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0) : INVALID_HANDLE_VALUE; ok = h != INVALID_HANDLE_VALUE && ReadFile(h, b4, 16, &k, 0) && k == 16 && ReadFile(h, back, POINTS, &k, 0) && k == POINTS; if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+            for (i = 0; ok && i < 4; i++) ok = b4[i] == h4[i];
+            for (i = 0; ok && i < POINTS / 4; i++) ok = ((DWORD *)back)[i] == px[i];
+        }
+        LocalFree(m);
+    }
+    if (!ok) DeleteFileW(to);
+    s[0] = 0; wcat(s, ok ? L"Picture of the car: " : L"Picture of the car NOT added (missing on the stick, or radio storage full?): "); wcat(s, rel); rline(s); return ok;
+}
 static BOOL kia_before(void) { char c = 0; DWORD n = 0; HANDLE h = CreateFileW(LOOKFILE, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (h == INVALID_HANDLE_VALUE) return FALSE; if (!ReadFile(h, &c, 1, &n, 0)) n = 0; CloseHandle(h); return n == 1 && c == 'k'; }
 /* One file of the engine from the stick to the radio, compared afterwards. If the old one is in use, the new one waits next to it. */
 static int waiting;
@@ -165,12 +202,30 @@ static BOOL put_decoder(void) {
     rline(L"The picture decoder can be loaded at any address now"); return TRUE;
 }
 static BOOL put_engine(void) {
-    static const WCHAR *const part[] = {L"HyundaiDiag103.exe", L"HyundaiCapture103.dll", L"HyundaiTLS15.dll", L"HyundaiPlay103.exe", L"hu_cert.der", L"hu_key.der", L"CAR.txt"}; DWORD i;
+    static const WCHAR *const part[] = {L"HyundaiDiag103.exe", L"HyundaiCapture103.dll", L"HyundaiTLS15.dll", L"HyundaiPlay103.exe", L"HKCarPlay.exe", L"HKNavi.exe", L"hu_cert.der", L"hu_key.der", L"CAR.txt"}; DWORD i;
     CreateDirectoryW(ENGINE_DIR, 0); if (exists(WAITING)) empty_dir(WAITING);
     if (!put_decoder()) return FALSE;
     progress(L"Copying the files...", 40, 46);
     for (i = 0; i < sizeof part / sizeof part[0]; i++) if (!put_file(part[i])) return FALSE;
     return !waiting || put_note(READY);
+}
+/* The radio's own navigation gets its name and its place back. First of all steps, so that it is there whatever comes after. */
+static BOOL navi_back(void) {
+    static BYTE b[16384]; WIN32_FIND_DATAW f; DWORD n = 0, i; BOOL ours, ok; HANDLE h = FindFirstFileW(NAVI_EXE, &f); DeleteFileW(NAVI_NEW);
+    if (h != INVALID_HANDLE_VALUE) {
+        FindClose(h); ours = FALSE; h = CreateFileW(NAVI_EXE, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (h != INVALID_HANDLE_VALUE) { if (!ReadFile(h, b, sizeof b, &n, 0)) n = 0; CloseHandle(h); ours = f.nFileSizeLow < NAVI_BIG && marked(b, n, NAVI_MARK); }
+        if (!ours) return TRUE;                                            /* the navigation itself, or nothing of ours */
+        if (!exists(NAVI_REAL)) { rline(L"The radio's navigation (eXpedi_CE.orig.exe) is missing"); return FALSE; }
+        for (i = 0; i < 30 && !DeleteFileW(NAVI_EXE); i++) { stop_one(L"LGENavi"); Sleep(100); }
+    } else if (!exists(NAVI_REAL)) return TRUE;
+    ok = MoveFileW(NAVI_REAL, NAVI_EXE); rline(ok ? L"The radio's own navigation is switched on again" : L"The radio's own navigation could not be switched on again"); return ok;
+}
+/* If the app has set the hours of the time zone (clock.h), they are again those of the radio's own navigation: the message of the radio's clock page, with its choice "24 hours". */
+static void clock_back(void) {
+    char c[6] = {0}; DWORD n = 0; BYTE form = 1, *m; HWND l = FindWindowW(L"LISA", 0); HANDLE h = CreateFileW(L"\\Storage Card\\HKAA\\CLOCK.TXT", GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0); if (h == INVALID_HANDLE_VALUE) return;
+    if (!ReadFile(h, c, sizeof c, &n, 0)) n = 0; CloseHandle(h); if (n < 6 || c[5] != 'm' || !l) return;
+    h = CreateFileMappingW(INVALID_HANDLE_VALUE, 0, 2, 0, 256, L"StatusBarSharedMemory"); m = h ? (BYTE *)MapViewOfFile(h, 4, 0, 0, 0) : 0; if (m) form = m[10] & 1;
+    PostMessageW(l, 0x8064, 4 << 16 | 0x1254, form); rline(L"The clock goes by the hours of the radio's own navigation again");
 }
 static BOOL remove_all(void) {
     BOOL ok = TRUE;
@@ -183,7 +238,7 @@ static BOOL remove_all(void) {
     return ok;
 }
 /* ---- "Save log" ----
- * Copies the reports of the engine and the app from the radio into a new folder on the stick: AndroidAuto\LOGS\1, 2, 3 ... Also done
+ * Copies the reports of the engine and the app from the radio into a new folder on the stick: CarPlayAndroidAuto\LOGS\1, 2, 3 ... Also done
  * before an update or a removal, so that the old ones are kept. Only our own folders are read, and only their *.txt. */
 static BOOL copy_open(const WCHAR *a, const WCHAR *b) {                    /* also a file that the engine is still writing: CopyFileW refuses that */
     static BYTE buf[16384]; DWORD n = 0, k = 0; BOOL ok = TRUE; HANDLE o, h = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ | 2, 0, OPEN_EXISTING, 0, 0);
@@ -217,7 +272,7 @@ static BOOL save_logs(void) {
 }
 static void show_logs(void) {
     static WCHAR where[60]; const WCHAR *l[3]; int n = 0; BOOL ok; ui_work(L"Saving the log", KEEP_IN, L"Copying the log files...", 30); ok = save_logs(); ui_work(L"Saving the log", KEEP_IN, L"Copying the log files...", 100);
-    wcpy(where, L"AndroidAuto\\"); wcat(where, logs_name);
+    wcpy(where, FOLDER); wcat(where, L"\\"); wcat(where, logs_name);
     if (ok) { l[n++] = L"It is on the USB stick, in the folder"; l[n++] = where; l[n++] = L"You can remove the stick now."; }
     else { l[n++] = L"No log on this radio, or the stick is full"; l[n++] = L"or cannot be written."; }
     ui_end(ok ? L"Log saved!" : L"No log saved", NULL, l, n, FALSE, NULL, L"OK");
@@ -270,10 +325,21 @@ static void bad(const WCHAR *title, const WCHAR *why) {
     }
     leave_setup(FALSE); ui_stay(); ui_end(title, L"Nothing on the radio is broken. What happened:", l, n, TRUE, 0, L"Close"); end(1);
 }
+static BOOL choose_car(int *make) {                                        /* Back goes one question back */
+    int c; for (;;) {
+        if (!(*make = ui_make())) return FALSE;
+        for (car = 0;;) {
+            if (*make == 1) { if (!(c = ui_car())) break; car = c - 1; }
+            if ((c = ui_colour()) != 0) { colour = c - 1; return TRUE; }
+            if (*make != 1 || ui_gone()) break;
+        }
+        if (ui_gone()) return FALSE;
+    }
+}
 void Entry(void) {
     WCHAR src[MAX_PATH], p[MAX_PATH]; int a, make = 0; BOOL there, busy;
     en = TRUE; by_update = FindWindowW(L"LISA", 0) != 0; find_home(); sibling(p, L"SETUP-REPORT.TXT"); log_open(p, FALSE);
-    rline(by_update ? L"Android Auto for Hyundai/Kia - setup, started from the radio" : L"Android Auto for Hyundai/Kia - setup"); ui_look(kia_before()); sibling(src, L"Herbert.exe");
+    rline(TITLE); rline(by_update ? L"Setup, started from the radio" : L"Setup"); ui_look(kia_before()); sibling(src, L"Herbert.exe");
     if (!ui_open(by_update ? L"ABRAHAM" : L"HKAA_SETUP")) { rline(L"The setup page could not be shown."); leave_setup(FALSE); MessageBoxW(0, rep, TITLE, 0x50000); end(1); return; }
     if (exists(APP) && !is_app(APP)) { bad(L"Not installed", L"The radio already has a Herbert.exe that is not ours. Nothing was changed."); return; }
     there = exists(APP) || exists(ENGINE_DIR);
@@ -282,30 +348,31 @@ void Entry(void) {
         if (a == 0) { rline(L"Cancelled. Nothing was changed."); leave_setup(FALSE); end(0); return; }
         if (a == 3) { show_logs(); if (ui_gone()) { rline(L"Closed."); leave_setup(FALSE); end(0); return; } continue; }
         if (a == 2) break;
-        make = ui_make(); if (make && (there || ui_agree())) break;        /* Back and Cancel go to the first page */
+        if (choose_car(&make) && (there || ui_agree())) break;             /* Back on the first question, and Cancel, go to the first page */
     }
     if (a == 2) {
-        work_title = L"Removing"; share = 15; progress(L"Saving the log...", 3, 10); save_logs(); progress(L"Switching off Android Auto...", 10, 30); stop_app(); first_folder(FALSE); busy = engine_busy();
+        work_title = L"Removing"; share = 15; progress(L"Saving the log...", 3, 10); save_logs(); progress(L"Switching off the app...", 10, 30); stop_app(); if (!navi_back()) { bad(L"Not removed", 0); return; } if (!starter_away()) { rline(L"Eliza.exe could not be removed"); bad(L"Not removed", 0); return; } clock_back(); first_folder(FALSE); busy = engine_busy();
         if (busy) {                                                        /* the app's next start deletes the files that are in use now, and then itself */
             CreateDirectoryW(OWN, 0); progress(L"Deleting its files...", 40, 90);
             if (!is_app(src) || (!same_file(src, APP) && (!CopyFileW(src, APP, FALSE) || !same_file(src, APP))) || !put_note(REMOVE)) { bad(L"Not removed", L"The app could not be told to remove itself."); return; }
-            rline(L"Android Auto is off. Its last files are in use now and are deleted at the next start of the radio.");
+            rline(L"The app is off. Its last files are in use now and are deleted at the next start of the radio.");
             good(L"Removed! The radio restarts..."); return;
         }
         progress(L"Deleting its files...", 50, 90); if (!remove_all()) { bad(L"Not removed", 0); return; }
         good(L"Removed! The radio restarts..."); return;
     }
     rline(make == 2 ? L"Look: Kia" : L"Look: Hyundai"); work_title = there ? L"Updating" : L"Installing"; if (there) { progress(L"Saving the log...", 1, 3); save_logs(); } progress(L"Checking the radio...", 3, 15);
-    if (!is_app(src)) { bad(L"Not installed", L"The folder AndroidAuto on the stick is missing or not complete. Nothing was changed."); return; }
+    sibling(p, L"HKFirst.exe"); if (!is_app(src) || !is_starter(p)) { bad(L"Not installed", L"The folder CarPlayAndroidAuto on the stick is missing or not complete. Nothing was changed."); return; }
     if (!right_radio()) { bad(L"Not installed", L"This radio's software is not the tested version. Nothing was changed."); return; }
     /* The app itself goes first and comes back last. If the power fails in between, nothing of ours starts, and Setup can be run again. */
-    stop_app(); if (exists(APP) && !DeleteFileW(APP)) { bad(L"Not finished", L"The old version of the app could not be switched off."); return; }
-    first_folder(TRUE); if (exists(REMOVE)) DeleteFileW(REMOVE);
+    stop_app(); if (!starter_away() || (exists(APP) && !DeleteFileW(APP))) { bad(L"Not finished", L"The old version of the app could not be switched off."); return; }
+    first_folder(TRUE); if (exists(REMOVE)) DeleteFileW(REMOVE); if (!exists(NAVI_EXE)) navi_back();      /* nothing in that place (the power went while the app changed it): then nobody would start the app */
     progress(L"Reading the picture decoder...", 15, 40);
     if (!put_engine()) { if (!there) empty_dir(ENGINE_DIR); bad(L"Not installed", L"The engine could not be copied, so the app was not added."); return; }
-    progress(L"Copying the app...", 92, 97);
     CreateDirectoryW(OWN, 0); sibling(p, L"DEBUG.TXT"); if (exists(p)) CopyFileW(p, L"\\Storage Card\\HKAA\\DEBUG.TXT", FALSE);
     if (!put_look(make == 2)) { bad(L"Not installed", L"The choice between Hyundai and Kia could not be saved (radio storage full?). The app was not added."); return; }
-    if (!CopyFileW(src, APP, FALSE) || !same_file(src, APP)) { DeleteFileW(APP); bad(L"Not installed", L"The app could not be copied (radio storage full?). It was not added."); return; }
+    progress(L"Preparing the car's picture...", 89, 91); put_picture("day", L"\\Storage Card\\HKAA\\DAY.PIC"); progress(L"Preparing the car's picture...", 91, 93); put_picture("night", L"\\Storage Card\\HKAA\\NIGHT.PIC"); progress(L"Copying the app...", 94, 97);
+    sibling(p, L"HKFirst.exe"); if (!exists(FIRST_EXE) && (!CopyFileW(p, FIRST_EXE, FALSE) || !same_file(p, FIRST_EXE))) { DeleteFileW(FIRST_EXE); bad(L"Not installed", L"The app's starter could not be copied (radio storage full?). The app was not added."); return; }
+    if (!CopyFileW(src, APP, FALSE) || !same_file(src, APP)) { DeleteFileW(APP); starter_away(); bad(L"Not installed", L"The app could not be copied (radio storage full?). It was not added."); return; }
     rline(waiting ? L"Added and checked. Some files were in use: the app puts them in place at the next start of the radio." : L"Added and checked."); good(there ? L"Updated! The radio restarts..." : L"Installed! The radio restarts...");
 }

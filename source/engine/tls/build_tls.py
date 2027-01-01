@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import ziglang
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1]))
+sys.path.insert(0, str(HERE.parents[1] / "shared"))
 import build
 M = Path(os.environ.get("THIRDPARTY") or HERE.parents[2] / "thirdparty") / "mbedtls-82e69999f91126589a28b70dd75b69fbcabe2711"
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "HyundaiTLS15.dll"

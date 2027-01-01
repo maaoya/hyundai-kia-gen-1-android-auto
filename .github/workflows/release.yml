@@ -23,8 +23,8 @@ jobs:
           version=$(tr -d '[:space:]' < release/VERSION)
           if gh release view "$version" > /dev/null 2>&1; then gh release edit "$version" --notes-file release/NOTES.md; exit 0; fi
           mkdir out
-          pack() { git archive --format=zip -o "out/$1" "HEAD:release/Android Auto app/$2" AndroidAuto ABERAHAM.exe upgrade upgrade.lgu; }
-          pack Android-Auto-USB-stick.zip "USB stick"
-          pack Android-Auto-USB-stick-DEBUG.zip "USB stick DEBUG"
+          pack() { git archive --format=zip -o "out/$1" "HEAD:release/CarPlay and Android Auto/$2" CarPlayAndroidAuto ABERAHAM.exe upgrade upgrade.lgu; }
+          pack CarPlay-Android-Auto-USB-stick.zip "USB stick"
+          pack CarPlay-Android-Auto-USB-stick-DEBUG.zip "USB stick DEBUG"
           cp "release/Emulator/GEN15 Radio Emulator.exe" out/GEN15-Radio-Emulator.exe
-          gh release create "$version" out/* --latest --target "$GITHUB_SHA" --title "Android Auto for Hyundai/Kia $version" --notes-file release/NOTES.md
+          gh release create "$version" out/* --latest --target "$GITHUB_SHA" --title "CarPlay and Android Auto for Hyundai/Kia $version" --notes-file release/NOTES.md

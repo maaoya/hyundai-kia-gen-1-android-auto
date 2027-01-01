@@ -1,0 +1,173 @@
+﻿CARPLAY AND ANDROID AUTO FOR HYUNDAI AND KIA (V32) - READ THIS FIRST
+by: Claude and معاوية السامرائي
+
+What it is
+  An extra Windows CE app for the radio (LG GEN15). It runs beside the radio's
+  own software and looks like it: blue for Hyundai, grey and red for Kia.
+  Connect an iPhone and CarPlay starts. Connect an Android phone and Android
+  Auto starts. The app sees by itself which one it is.
+  Nothing has to be installed on the phone, and the car needs no extra part:
+  for CarPlay the app uses the Apple chip that is already in the radio.
+  Its home screen shows the car, the time, the speed and the temperature.
+
+EXPERIMENTAL. The app has worked in a real Hyundai i40, with CarPlay and with
+Android Auto. Earlier versions with Android Auto only have worked in a real
+Hyundai Santa Fe 2013, too. Kia has only been tried on a PC copy of the radio.
+CarPlay has been used with one iPhone so far: iPhone SE with iOS 15.
+Before it changes anything, the setup checks the radio's main program. If that
+is not the tested version, it stops.
+Install and test only while parked. You do this at your own risk.
+
+What happens to the radio's own navigation
+  It is switched off as long as the app is installed: the app gives its program
+  file eXpedi_CE.exe the name eXpedi_CE.orig.exe and puts a small file of its
+  own in its place. Nothing is deleted. "Remove" in the setup gives the file
+  its name back, and the navigation is there again.
+
+The certificate Android Auto asks for is included (hu_cert.der, hu_key.der).
+It is the public one of the open-source project aasdk, used by many
+Android Auto head unit projects. Google can block it at any time.
+
+
+1. PHONE
+   - iPhone: switch on Siri, otherwise CarPlay does not start. CarPlay must
+     not be blocked (Settings, Screen Time).
+   - Android: Android Auto and Google Maps must be up to date.
+
+2. USB STICK
+   - Use an empty stick, 32 GB or less, formatted as FAT32.
+   - Copy EVERYTHING that is inside the folder "USB stick" onto it:
+     the folder "CarPlayAndroidAuto" and the three files next to it
+     (ABERAHAM.exe, upgrade, upgrade.lgu).
+
+3. INSTALL
+   - Switch the radio on and plug in the stick. Wait 10 seconds.
+   - Hold the SETUP button for about 4 seconds, then let go.
+     The page with the device ID and the versions opens.
+   - Touch "Update" at the bottom left. The setup opens.
+   - Touch "Install". If the Android Auto app is on the radio already, the
+     button is called "Update": it takes the old app's place and keeps its
+     settings.
+   - Touch the make of your car, "Hyundai" or "Kia".
+   - Hyundai: touch the car that the home screen shall show, "i40" or
+     "Santa Fe". (For Kia there is no picture of its own yet: the home screen
+     shows the Hyundai i40, with Kia's buttons.)
+   - Touch its colour. To change the car or the colour later, run "Update".
+     You can also use a picture of your own car, see step 7.
+   - Read the page and touch "Agree".
+   - Wait. The radio restarts by itself at the end. Do not switch it off.
+   - Remove the stick when the radio is on again.
+   If "Update" stays grey: unplug the stick, plug it in again, wait 10 seconds
+   and hold SETUP again. If it is still grey, the stick is probably divided as
+   GPT. It has to be MBR: Windows "Disk Management" shows and changes that.
+   If the setup says that the picture decoder was not found: copy the file
+   NK_ActiveSync\NK.bin out of an update of your car's make next to Setup.exe
+   on the stick and try again. Normally the radio has this file already.
+
+4. USE
+   - After the start logo the app's home screen comes first, before the radio's
+     own screens. NAV opens it at any time.
+   - The phone connects a few seconds later, when the radio has finished its
+     start.
+   - It shows the time, the date, the speed and the temperature outside and
+     inside, if the car tells them to the radio. What the car does not tell is
+     left out.
+   - The car's light sensor chooses between the light picture with the sun and
+     the dark one with the moon, not the time of day. That needs "Auto" in
+     SETUP, Display; "Day" and "Night" there hold for this app, too.
+   - The buttons: Android Auto and CarPlay with what each of them is doing,
+     "Radio on" / "Radio off", and the wheel for the settings.
+   - Unlock the phone and connect it with a data cable.
+     iPhone: the first time, tap "Trust" and enter the passcode.
+     Android: the first time, allow what Android Auto asks.
+   - After that it connects by itself. One phone at a time.
+   - MAP, or a touch on the connected phone's button on the home screen:
+     CarPlay or Android Auto fills the screen. NAV goes back to the home screen.
+   - RADIO, MEDIA, PHONE and SETUP open the radio's own screens.
+   - The very first start after the installation takes longer: the app makes
+     the keys for CarPlay.
+
+   CLOCK
+   - The clock sets itself by GPS, also after the car's battery was off. That
+     needs a view of the sky and can take some minutes. Without GPS it takes the
+     time from the iPhone when CarPlay connects.
+   - As long as there is no time, the home screen says "Waiting for the time
+     from GPS...". Touch those words to set the clock by hand at once.
+
+   RADIO (FM, AM)
+   - The radio is silent until you press RADIO, also after each start and when
+     the phone is unplugged. At the very first start after the installation it
+     can still be heard for some seconds.
+   - If the ignition is switched off while the radio plays, it is silent at the
+     next start. It goes on if the ignition is on again within 20 seconds, as
+     when the engine is started.
+   - Music from the phone takes over by itself. RADIO brings the radio back,
+     and the phone's music pauses.
+   - "Radio off" and "Radio on" on the home screen do the same without leaving
+     it.
+   - MODE on the steering wheel also turns the radio on when it gets to FM or
+     AM.
+
+   STEERING WHEEL AND CALLS
+   - Android Auto: next and previous change the song, the voice button opens
+     Google Assistant.
+   - CarPlay: these buttons do not reach the iPhone yet. Siri answers to
+     "Hey Siri", or hold the round button on the CarPlay screen.
+   - Android Auto never sends the voice of a call through the cable. Pair the
+     phone with the radio once by Bluetooth: SETUP, Bluetooth, Search for
+     Bluetooth devices.
+   - Calls through CarPlay have not been tried in a car yet.
+
+   SETTINGS (NAV, then the wheel; "About" is there, too). All are on at first.
+   - Music from Android Auto (on): when off, the phone plays its music itself
+     or by Bluetooth.
+   - Google on the voice button (on): when off, it is always the radio's own
+     voice control.
+   - Connect when the radio starts (on): when off, press MAP or NAV.
+   - Open when the phone connects (on): when off, the phone's picture comes when
+     you press MAP.
+   - Date and time: + and - change a value (hold it to go faster), then "Save".
+     "Automatic time" keeps the clock right by GPS and changes it in spring and
+     autumn. Touch "Country" to choose yours out of 60. It is Sweden at first,
+     and on if the radio's clock goes by Swedish time or has no time at all.
+
+   CHECK THIS FIRST, WHILE PARKED
+   - Put it in reverse with CarPlay or the map open: the camera must show at
+     once (if your car has one), and the picture must come back afterwards.
+   - Switch the ignition off and on once: the radio must start normally.
+   If one of these is wrong, remove the app (step 6).
+
+   If the clock is wrong by whole hours: NAV, the wheel, "Date and time", and
+   choose the country.
+
+5. IF SOMETHING GOES WRONG
+   - The phone does not connect: unplug it, wait 5 seconds, plug it in again.
+   - If that does not help, leave the radio on, unplug the phone, plug in the
+     stick, open the setup as in step 3 and touch "Save log". The reports are
+     then on the stick, in the folder CarPlayAndroidAuto\LOGS. Names,
+     addresses, serial numbers and keys are left out.
+   - If the radio does not restart by itself, the page tells you after a
+     moment: hold EJECT, then press and turn the volume knob.
+
+6. REMOVE OR UPDATE
+   - Same as step 3, but touch "Remove", or "Update" for a newer version.
+     The radio restarts by itself.
+   - After "Remove" only the radio's own files are left, and its navigation
+     works again.
+   - On the iPhone the car can be forgotten: Settings, General, CarPlay.
+
+7. YOUR OWN CAR ON THE HOME SCREEN
+   - The pictures are in the folder CarPlayAndroidAuto\Home on the stick, two
+     for each car and colour: one for the day, one for the night. For example
+     i40_day_blue.png and i40_night_blue.png.
+   - Make two pictures of your own: PNG, exactly 800 x 480 points, 24 or 32
+     bits, not interlaced. Put them in the place of the two of one colour, with
+     the same names.
+   - Keep the places of the texts calm: the clock is at the top left, speed and
+     temperature at the top right, the buttons are in the lowest 72 points. The
+     writing is dark by day and white at night.
+   - Run the setup as in step 3 ("Install" or "Update") and choose that car and
+     colour. For Kia, use the names with i40.
+
+Licence: GPL-3.0. Whose work is in it: CarPlayAndroidAuto\NOTICE.txt.
+Not approved by Hyundai, Kia, LG, Apple or Google.

@@ -39,7 +39,7 @@ service\  -> HyundaiDiag103.exe (build_service.py)
   - A key frame is asked for again if none came, or after a dropped picture.
   - The radio's decoder refuses H.264 level 3.2 and higher. If the phone announces one, it is changed to 3.0 on the way to the player.
   - Debug version (build_service.py <out.exe> -DMAPLOG, watch103.c): the player runs under a debugger, and every start of the map is
-    written to MAPLOG.TXT when it ends. It is in "release\Android Auto app\USB stick DEBUG". The setup's button "Save log"
+    written to MAPLOG.TXT when it ends. It is in "release\CarPlay and Android Auto\USB stick DEBUG". The setup's button "Save log"
     copies the logs to the stick.
   - The two decoder files from the radio's firmware have no relocations. If their addresses are taken, as in a real i40, the player
     crashes. The setup now adds the relocations (make_movable in app\setup.c).

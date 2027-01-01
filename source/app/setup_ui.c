@@ -1,17 +1,24 @@
 /* The touch pages of the setup program, in the style of the stock software (look.h). setup.c does the work and calls these. GPL-3.0. */
 #define LOOK_CREDIT
 #include "look.h"
+#include "png.h"
 int AddFontResourceW(const WCHAR *);
 #define COUNT(a) (int)(sizeof(a) / sizeof((a)[0]))
-typedef struct { int tile, i, n, id, look; const WCHAR *label, *second; } BUTTON;      /* look: 0 Hyundai, 1 Kia, -1 as the page */
-static HWND win; static BOOL gone; static BUTTON btn[4]; static int nbtn, down = -1, answer = -1, percent, bar; static BOOL ready;
+typedef struct { int tile, i, n, id, look; DWORD paint; const WCHAR *label, *second; } BUTTON;      /* look: 0 Hyundai, 1 Kia, -1 as the page. paint: a field with this colour over the label; NO_PAINT = none */
+enum { NO_PAINT = 0x1000000 };
+static HWND win; static BOOL gone; static BUTTON btn[7]; static int nbtn, down = -1, answer = -1, percent, bar; static BOOL ready;
 static const WCHAR *title, *head, *text[6], *step; static int ntext, small, credit, text_y;
 
 static void place(const BUTTON *b, RECT *r) {
     static const short x[5][4] = {{0}, {307}, {186, 428}, {106, 307, 508}, {10, 208, 406, 604}};
-    if (b->tile) { r->left = x[b->n][b->i]; r->right = r->left + 186; r->top = 208; r->bottom = 311; } else look_bar_at(b->i, b->n, r);
+    if (b->tile && b->n == 6) { r->left = x[3][b->i % 3]; r->right = r->left + 186; r->top = 166 + 115 * (b->i / 3); r->bottom = r->top + 103; }      /* two rows */
+    else if (b->tile) { r->left = x[b->n][b->i]; r->right = r->left + 186; r->top = 208; r->bottom = 311; } else look_bar_at(b->i, b->n, r);
 }
-static void draw_buttons(void) { int k, was = look_kia; RECT r; for (k = 0; k < nbtn; k++) if (btn[k].tile) { place(&btn[k], &r); if (btn[k].look >= 0) look_kia = btn[k].look; look_tile(&r, btn[k].label, btn[k].second, down == k); look_kia = was; } else look_bar(btn[k].i, btn[k].n, btn[k].label, down == k); }
+static void draw_paint(const RECT *r, DWORD c, const WCHAR *label) {          /* a tile with a piece of the car's paint in it */
+    int y, in = look_kia ? 10 : 0, x0 = r->left + 30 + in, x1 = r->right - 30; for (y = 0; y < 34; y++) { int q = y < 8 ? ROUND[y] : 33 - y < 8 ? ROUND[33 - y] : 0; look_row(x0 + q, x1 - q, r->top + 16 + y, y < 1 || y > 32 ? look_mix(c, 0xFFFFFF, 60, 100) : look_mix(look_mix(c, 0xFFFFFF, 22, 100), look_mix(c, 0, 25, 100), y, 33)); }
+    look_text(label, r->left + in, r->top + 57, r->right - r->left - in, F_BODY, LOOK_WHITE);
+}
+static void draw_buttons(void) { int k, was = look_kia; RECT r; for (k = 0; k < nbtn; k++) if (btn[k].tile) { place(&btn[k], &r); if (btn[k].look >= 0) look_kia = btn[k].look; look_tile(&r, btn[k].paint == NO_PAINT ? btn[k].label : L"", btn[k].second, down == k); if (btn[k].paint != NO_PAINT) draw_paint(&r, btn[k].paint, btn[k].label); look_kia = was; } else look_bar(btn[k].i, btn[k].n, btn[k].label, down == k); }
 static void draw_step(void) {
     int y; for (y = 214; y < 330; y++) look_row(8, 792, y, look_ground(y));
     look_progress(94, 220, 612, percent); if (step) look_text(step, 0, 266, 800, F_BODY, LOOK_WHITE);
@@ -41,21 +48,21 @@ static LRESULT proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(w, m, wp, lp);
 }
 static void clear(const WCHAR *t, const WCHAR *h) { title = t; head = h; ntext = nbtn = small = credit = bar = 0; step = NULL; text_y = 180; down = -1; ready = FALSE; }
-static void button(int tile, int i, int n, int id, const WCHAR *label, const WCHAR *second) { BUTTON *b = &btn[nbtn++]; b->tile = tile; b->i = i; b->n = n; b->id = id; b->look = -1; b->label = label; b->second = second; }
+static void button(int tile, int i, int n, int id, const WCHAR *label, const WCHAR *second) { BUTTON *b = &btn[nbtn++]; b->tile = tile; b->i = i; b->n = n; b->id = id; b->look = -1; b->paint = NO_PAINT; b->label = label; b->second = second; }
 static int wait(void) { MSG m; if (gone) return 0; answer = -1; draw_all(); show(); while (answer < 0 && GetMessageW(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); } return answer > 0 ? answer : 0; }   /* only a touch says yes: ended in any other way it is the harmless answer */
 
 /* cls: the window's class. Started by the radio's Update button it has to be ABRAHAM, the name of Hyundai's own updater: by that the
  * main program finds the window to close it, for example when the stick is pulled out. For the last pages it changes: they stay. */
 static BOOL window(const WCHAR *cls) {
     WNDCLASSW c = {0}; HWND old = win; c.proc = proc; c.name = cls; RegisterClassW(&c);
-    win = CreateWindowExW(8, cls, L"Android Auto Setup", 0x90000000, 0, 0, 800, 480, NULL, NULL, NULL, NULL); if (!win) { win = old; return FALSE; }
+    win = CreateWindowExW(8, cls, L"CarPlay / Android Auto Setup", 0x90000000, 0, 0, 800, 480, NULL, NULL, NULL, NULL); if (!win) { win = old; return FALSE; }
     SetForegroundWindow(win); SetWindowPos(win, (HWND)-1, 0, 0, 800, 480, 0x40); UpdateWindow(win); if (old) DestroyWindow(old);
     return TRUE;
 }
 BOOL ui_open(const WCHAR *cls) {
     AddFontResourceW(L"\\Storage Card\\System\\FONT\\HDR.ttf");                 /* the radio's own font: its main program has unloaded it on the way out */
     if (!look_open()) return FALSE;
-    clear(L"Android Auto", L"Please wait..."); draw_all(); return window(cls);
+    clear(L"CarPlay / Android Auto", L"Please wait..."); draw_all(); return window(cls);
 }
 BOOL ui_gone(void) { return gone; }
 void ui_look(int kia) { look_kia = kia; }
@@ -63,7 +70,7 @@ void ui_stay(void) { gone = FALSE; window(L"HKAA_SETUP"); }
 void ui_pause(DWORD ms) { DWORD t = GetTickCount(); MSG m; do { while (PeekMessageW(&m, NULL, 0, 0, 1)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(20); } while (GetTickCount() - t < ms); }
 /* First page. 1 = install or update, 2 = remove, 3 = save the log on the stick, 0 = exit */
 int ui_ask(BOOL installed) {
-    clear(L"Android Auto", installed ? L"Android Auto is already on this radio" : L"Setup for Hyundai and Kia"); credit = 1;
+    clear(L"CarPlay / Android Auto", installed ? L"The app is already on this radio" : L"Setup for Hyundai and Kia"); credit = 1;
     if (installed) { button(1, 0, 4, 1, L"Update", L"install again"); button(1, 1, 4, 2, L"Remove", L"back to stock"); button(1, 2, 4, 3, L"Save log", L"to USB stick"); button(1, 3, 4, 0, L"Exit", NULL); }
     else { button(1, 0, 2, 1, L"Install", NULL); button(1, 1, 2, 0, L"Exit", NULL); }
     return wait();
@@ -75,9 +82,25 @@ int ui_make(void) {
     a = wait(); if (a) look_kia = a == 2;
     return a;
 }
+/* Which car, for the picture on the home screen? Two Hyundais so far; a Kia gets the first one until there is a picture of its own. 1, 2, 0 = back */
+int ui_car(void) {
+    clear(L"Which car?", L"Its picture is shown on the home screen"); button(1, 0, 2, 1, L"Hyundai", L"i40"); button(1, 1, 2, 2, L"Hyundai", L"Santa Fe"); button(0, 0, 1, 0, L"Back", NULL); return wait();
+}
+/* 1 to 6, in the order of COLOUR in setup.c, 0 = back */
+int ui_colour(void) {
+    static const WCHAR *const name[] = {L"Silver", L"White", L"Grey", L"Black", L"Blue", L"Red"}; static const DWORD paint[] = {0xAEB4BC, 0xE9EBEE, 0x555B63, 0x15171B, 0x234C8C, 0x9E1B22}; int i;
+    clear(L"Which colour?", L"For the picture on the home screen"); for (i = 0; i < 6; i++) { button(1, i, 6, 1 + i, name[i], NULL); btn[i].paint = paint[i]; }
+    button(0, 0, 1, 0, L"Back", NULL); return wait();
+}
+/* One of the finished pictures, from the PNG file to the points of the radio's screen: as look_row puts them there. */
+BOOL ui_picture(BYTE *file, DWORD n, BYTE *work, WORD *out) {
+    int x, y; if (!png_read(file, n, work)) return FALSE;
+    for (y = 0; y < 480; y++) { const BYTE *p = work + y * PNG_ROW + 1; for (x = 0; x < 800; x++, p += 3) *out++ = look_565((DWORD)p[0] << 16 | (DWORD)p[1] << 8 | p[2], x, y); }
+    return TRUE;
+}
 /* The question before anything is written, laid out like the stock "Caution!" page. */
 BOOL ui_agree(void) {
-    const WCHAR *l[] = {L"This app is experimental.", L"You use it at your own risk.", L"Install and test it only while parked.", look_kia ? L"No Kia file is changed or replaced." : L"No Hyundai file is changed or replaced.", L"The radio restarts by itself at the end."}; int i;
+    const WCHAR *l[] = {L"This app is experimental.", L"You use it at your own risk.", L"Install and test it only while parked.", look_kia ? L"It keeps Kia's own navigation switched off." : L"It keeps Hyundai's own navigation switched off.", L"The radio restarts by itself at the end."}; int i;
     clear(L"Caution!", NULL); for (i = 0; i < COUNT(l); i++) text[ntext++] = l[i];
     text_y = 146; button(0, 0, 2, 1, L"Agree", NULL); button(0, 1, 2, 0, L"Cancel", NULL); return wait() == 1;
 }

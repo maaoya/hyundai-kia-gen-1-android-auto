@@ -1,0 +1,50 @@
+﻿# What this folder is
+
+CarPlay and Android Auto for the factory LG GEN15 radio of Hyundai and Kia cars. All of it together is under GPL-3.0 (see LICENSE.txt).
+
+| File | What | Origin |
+|---|---|---|
+| `Herbert.exe`, `Setup.exe`, `HKFirst.exe`, `HKNavi.exe` | the app, its setup, the small program that starts it before the radio's own pages, and the one in the place of the radio's navigation | written for this project. Setup.exe contains installer code of Hyundai-Gen15-AA-Mod |
+| `HKCarPlay.exe` | CarPlay | written for this project, after the protocol in `nbt_carplay` |
+| `HyundaiDiag103.exe`, `HyundaiCapture103.dll`, `HyundaiPlay103.exe`, `HyundaiTLS15.dll` | Android Auto | changed version of Hyundai-Gen15-AA-Mod 0.7.1 |
+
+# Authors of the work this is built on
+
+Android Auto for the factory LG GEN15 radio. Copyright (C) 2026 kvonloraque, GPL-3.0.
+Original project: https://github.com/kvonloraque/Hyundai-Gen15-AA-Mod
+
+`nbt_carplay`, CarPlay for a BMW radio. Copyright (C) 2026 Valentin Radu, GPL-3.0-only.
+Original project: https://github.com/JayJay3071/nbt-android-auto (src/carplay)
+The order and the messages of pairing, iAP2 and the CarPlay session follow it.
+
+# Third-party software
+
+| Part | Origin | Licence |
+|---|---|---|
+| H.264 decoder in `HKCarPlay.exe` | [FFmpeg](https://ffmpeg.org) n7.1, unchanged, only its H.264 decoder | LGPL-2.1-or-later (FFmpeg-LICENSE.txt) |
+| Encryption in `HKCarPlay.exe` | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6, commit `82e69999f91126589a28b70dd75b69fbcabe2711`, unchanged | Apache-2.0 OR GPL-2.0-or-later; used here under Apache-2.0 (MbedTLS-LICENSE.txt) |
+| Encryption in `HKCarPlay.exe` | [Monocypher](https://monocypher.org) 4.0.2, unchanged | BSD-2-Clause OR CC0-1.0 (Monocypher-LICENCE.txt) |
+| `HyundaiTLS15.dll` | the same Mbed TLS, with `mbedtls_x509_tz.patch` (accepts a time zone offset in certificate dates) | Apache-2.0 |
+| `HyundaiPlay103.exe` | DirectShow source approach informed by [TheSecondPath/aaview-ce](https://github.com/TheSecondPath/aaview-ce), commit `982d336bdc6e72c2d58f7e3ec66de9a5de74e8f2` | GPL-3.0 |
+| `hu_cert.der`, `hu_key.der` | The public head unit certificate from [aasdk](https://github.com/f1xpl/aasdk), src/Messenger/Cryptor.cpp, Copyright (C) 2018 f1x.studio (Michal Szwaj) | GPL-3.0 |
+| The pictures in the folder `Home`, `i40_...` | made from the 3D model ["Hyundai I40"](https://sketchfab.com/3d-models/hyundai-i40-1afad9d95b094c98a3e55db2fb331ac9) by MattDoesBlender. Changed: put together anew, other wheels' places, colours and light, shown from the side as a flat picture | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| The pictures in the folder `Home`, `santafe_...` | made from the 3D model ["W_P_I_HYUNDAI SANTA FE"](https://sketchfab.com/3d-models/w-p-i-hyundai-santa-fe-eda45271cd6a4e229a9b67c7c377396b) by zapkolenko07. Changed in the same way | CC BY 4.0 |
+| Letters of the home screen in `Herbert.exe` | font [Outfit](https://github.com/Outfitio/Outfit-Fonts), Copyright 2021 The Outfit Project Authors, as small pictures | SIL Open Font License 1.1 |
+| Android Auto message layout | Message numbers and fields follow the open-source projects aasdk and openauto | - |
+
+Not included, because they are not ours to distribute: the radio's firmware (NK.bin), `DecodeFilter.dll`, `VideoRenderer.dll`, Microsoft's Windows CE compiler and SDK. The setup takes the two decoder files out of the firmware that is already on the radio, and adds the missing relocations to these copies so that they work at any address. No key or certificate of Apple is included: for CarPlay the radio's own Apple chip answers.
+
+# What was changed in the Android Auto part
+
+HyundaiDiag103.exe and HyundaiTLS15.dll are cut down, made faster and connected directly to the phone's Android Auto; HyundaiDiag103.exe also switches between the radio and the phone's music, and sends the microphone, the voice button and day or night to the phone; HyundaiCapture103.dll (USB driver) moves data without damaging it; HyundaiPlay103.exe is release 0.7.1 with one instruction changed: a finger held on the top left corner does not close the picture any more. Last changed 2026-12-28.
+
+On the stick named DEBUG, HyundaiDiag103.exe also writes a log of every start of the map (MAPLOG.TXT, only on the radio) and accepts phones that announce H.264 level 3.2 or higher, and Herbert.exe writes what happens with buttons and sound (LOG.TXT). "Save log" in the setup copies the logs to the stick. Built from the same sources with build_service.py -DMAPLOG and make.py app -DALWAYSLOG.
+
+# Sources
+
+All programs here: folder source of https://github.com/maaoya/hyundai-kia-gen-1-android-auto (README.txt there; the changes in the Android Auto part: engine/README.txt)
+Whoever gives this folder to someone else has to give these sources with it, or say where they are.
+
+# Trademarks
+
+Hyundai, Kia, LG, Android, Android Auto, Google, Apple, CarPlay, iPhone, Siri and Windows are trademarks of their owners. The Android Auto logo on the app's home screen is a trademark of Google LLC and is not under GPL-3.0; the CarPlay picture next to it is drawn for this project and contains no file of Apple. Both only show what the program connects to. This project is not affiliated with or endorsed by any of them.
